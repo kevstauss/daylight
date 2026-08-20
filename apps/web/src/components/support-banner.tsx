@@ -1,12 +1,12 @@
-import { KOFI_USERNAME } from "@/lib/site";
+import { FUNDING_URL } from "@/lib/site";
 import { TipJar } from "@/components/tip-jar";
 
-/** A restrained, site-wide support callout. Renders nothing unless a Ko-fi handle is configured
- *  (it is by default; blank DAYLIGHT_KOFI to hide), so it never shows a dead ask. Neutral "Support"
- *  framing with the tip picker as the action — present, not loud, in keeping with the institutional
- *  look. Sits just above the footer on every page. */
+/** A restrained, site-wide support callout. Renders nothing unless a support link is configured
+ *  (it is by default; blank DAYLIGHT_FUNDING_URL to hide), so it never shows a dead ask. Neutral
+ *  "Support" framing with a single tip link as the action — present, not loud, in keeping with the
+ *  institutional look. Sits just above the footer on every page. */
 export function SupportBanner() {
-  if (!KOFI_USERNAME) return null;
+  if (!FUNDING_URL) return null;
   return (
     <aside
       aria-label="Support Daylight"
