@@ -295,7 +295,7 @@ export default function MethodsPage() {
             matters that someone keeps a public, timestamped record of who runs the federal web and
             what quietly changes, so I do. It runs on one small always-on server, a browser image,
             and an archive push; a few dollars a month. If it&rsquo;s useful to you and you want to
-            help cover that, there&rsquo;s a tip link below. It only goes toward hosting; the findings
+            help cover that, there&rsquo;s a tip jar below. It only goes toward hosting; the findings
             come from public data, so money doesn&rsquo;t touch them. No pressure either way.
           </p>
           <div className="not-prose mt-2">
