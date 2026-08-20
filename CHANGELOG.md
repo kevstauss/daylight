@@ -4,18 +4,6 @@ What Daylight does, and what's been added or changed along the way. Everything h
 **observational and built on already-public data** — see [`/methods`](/methods) for every source, the
 bot's contact, and the observational-only scope.
 
-## Reader support is back to the Ko-fi tip picker — 2026-08-20
-
-- The support ask is again the **inline Ko-fi picker** — `$3 / $10 / $25 / Custom` — in the same
-  four places: footer, site-wide banner, `/methods`, `/privacy`. A single Stripe payment link was
-  briefly live earlier today; it is reverted.
-- **Still no third-party anything.** The picker is plain self-hosted markup — no script, iframe, or
-  remote image — so the strict per-request CSP is untouched and nothing about a visit reaches the
-  payment processor unless the visitor actually clicks through to check out.
-- Configured by `DAYLIGHT_KOFI` (non-secret, `fly.toml [env]`) again, replacing the short-lived
-  `DAYLIGHT_FUNDING_URL`. On by default with the handle baked in; blank it to hide the ask
-  everywhere.
-
 ## The detail pages are now first-class citations: SEO pass — 2026-07-17
 
 An audit of how Daylight's record looks to search engines and AI assistants found the core in good
