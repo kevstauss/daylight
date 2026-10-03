@@ -4,6 +4,16 @@ What Daylight does, and what's been added or changed along the way. Everything h
 **observational and built on already-public data** — see [`/methods`](/methods) for every source, the
 bot's contact, and the observational-only scope.
 
+## Redtape re-checks every other week — 2026-10-03
+
+The Redtape researcher — the one that searches the Federal Register and agency privacy pages for a
+PIA or SORN covering an observed collection — now runs on the 1st and 15th of each month instead of
+every Monday and Thursday. What it does is unchanged: new collection evidence is drafted for human
+review, and every published gap is re-searched so a newly-filed notice pulls a stale entry back for
+re-review. The practical effect is that a published "no filing found" entry is re-verified within
+about two weeks of a new filing rather than within a few days. [`/status`](/status) shows the new
+expected cadence and flags the watcher as overdue after 19 days.
+
 ## The detail pages are now first-class citations: SEO pass — 2026-07-17
 
 An audit of how Daylight's record looks to search engines and AI assistants found the core in good

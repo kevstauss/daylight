@@ -31,7 +31,7 @@ DAYLIGHT_LEDGER_CRON     = "17 0 * * *"     # daily 00:17 — CISA registry diff
 DAYLIGHT_LOOKOUT_CRON    = "40 1 * * *"     # daily 01:40 — crt.sh subdomain poll (existence-only)
 DAYLIGHT_FLOODLIGHT_CRON = "0 3 * * 1"      # weekly Mon 03:00 — tracker sweep (browser-heavy)
 DAYLIGHT_RECEIPTS_CRON   = "0 4 * * 1,4"    # Mon+Thu 04:00 — snapshot + removal diff + Wayback push
-DAYLIGHT_REDTAPE_CRON    = "0 5 * * 1,4"    # Mon+Thu 05:00 — AI gap-finder (idempotent, human-gated)
+DAYLIGHT_REDTAPE_CRON    = "0 5 1,15 * *"   # 1st+15th 05:00 — AI gap-finder (idempotent, human-gated)
 ```
 
 You can adjust cadence by editing `fly.toml [env]` (or `fly secrets set` for an override) and
@@ -51,7 +51,7 @@ redeploying — no code change.
   record forever; certstream is a later, optional upgrade.
 - **Screenshots are the one thing that grows** — see §5. Keep them off the SQLite volume (or pruned)
   so the volume stays tiny.
-- **Redtape runs on a cheap model, twice a week, human-gated** — a few Anthropic calls per sweep,
+- **Redtape runs every other week (1st & 15th), human-gated** — a few Anthropic calls per sweep,
   not a standing cost. See §6.
 
 The one loss-bearing choice: page **snapshots** (Receipts) are irreplaceable — a page state never
@@ -72,7 +72,7 @@ fly secrets set ANTHROPIC_API_KEY="sk-ant-..." -a daylight-watchdog
 
 # Optional model override for Redtape drafting. Leave UNSET — the default (claude-sonnet-5) is
 # the right call for this low-volume, legally-sensitive, multi-turn tool-use + strict-JSON task;
-# the cost delta at 2x/week is dollars. Only switch to Haiku if you scale to hundreds of domains
+# the cost delta at twice a month is dollars. Only switch to Haiku if you scale to hundreds of domains
 # on a frequent cadence.
 # fly secrets set DAYLIGHT_REDTAPE_MODEL="claude-haiku-4-5-20251001" -a daylight-watchdog
 
@@ -167,7 +167,7 @@ out. The **durable public record is the Wayback URL + content hashes**, not our 
 - Runs only when `ANTHROPIC_API_KEY` is set (else the cron logs `skipped`).
 - Uses `DAYLIGHT_REDTAPE_MODEL` — set to a **cheap model** (`claude-haiku-4-5-20251001`); Federal
   Register search doesn't need a large model. A sweep is a handful of calls (only NEW collection
-  evidence is assessed; unchanged evidence is deduped), 2×/week.
+  evidence is assessed; unchanged evidence is deduped), every other week (1st & 15th).
 - **Nothing it drafts is public.** Assessments land unreviewed. A human opens `/review` (gated by
   `DAYLIGHT_REVIEW_TOKEN`, cookie-auth, `noindex`), reads the evidence + the exact search trail, and
   clicks **Publish** / **Hold** / **Reject**. Only Publish makes an item visible on `/redtape`, and
