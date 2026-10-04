@@ -107,7 +107,7 @@ describe("§7 session replay (H2)", () => {
   });
 });
 
-describe("Meta pixel id capture (Broadside join key)", () => {
+describe("Meta pixel id capture", () => {
   it("captures the pixel id from a facebook.com/tr beacon", () => {
     const sc = analyzeCapture(
       capture(

@@ -55,7 +55,6 @@ export default function sitemap(): MetadataRoute.Sitemap {
   // Redtape is a closed archive: still served, no longer updated.
   if (f.redtape) entries.push({ url: absolute("/redtape"), changeFrequency: "yearly", priority: 0.3 });
   if (f.foundry) entries.push({ url: absolute("/foundry"), changeFrequency: "weekly", priority: 0.6 });
-  if (f.broadside) entries.push({ url: absolute("/broadside"), changeFrequency: "weekly", priority: 0.7 });
 
   // Every apex domain page (~1,300). lastModified = last time we saw the registry row.
   for (const d of safe(() => allDomainRows(), [])) {

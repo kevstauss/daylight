@@ -4,6 +4,14 @@ What Daylight does, and what's been added or changed along the way. Everything h
 **observational and built on already-public data** — see [`/methods`](/methods) for every source, the
 bot's contact, and the observational-only scope.
 
+## Broadside is dropped — 2026-10-04
+
+Broadside, a planned watch on federal ad spending, was never switched on and has now been removed
+rather than left half-built. Its storage and page existed, but nothing ever fetched an ad, and the
+join it was designed around is not possible from public data: Meta's Ad Library does not say which
+pixel an ad uses, and Google's public political-ads data leaves out federal agency ads. Nothing
+public changes. Floodlight still records which Meta pixel a page loads.
+
 ## Redtape is retired; follow any domain by feed — 2026-10-04
 
 **Redtape, the privacy-filing gap-finder, has stopped.** It was the one part of Daylight that used

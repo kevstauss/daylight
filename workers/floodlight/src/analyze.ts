@@ -33,8 +33,8 @@ const META_PIXEL_ID = /^\d{8,20}$/;
 
 /**
  * Vendor account/property identifiers carried in a beacon's query string. Today: the Meta pixel id
- * (`facebook.com/tr?id=<pixel id>`) — a PUBLIC advertiser identifier, the join key that links a
- * tracker on a .gov page to an ad buy by the same account (Broadside). Extensible per vendor. We
+ * (`facebook.com/tr?id=<pixel id>`) — a PUBLIC advertiser identifier that says which
+ * advertiser account a .gov page reports to. Extensible per vendor. We
  * read ONLY the account id, never the rest of the beacon (which can carry hashed PII in ud[*] params).
  */
 function extractVendorIds(vendor: string, url: string): string[] {

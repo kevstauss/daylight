@@ -84,7 +84,6 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
     ...(f.foundry ? [{ href: "/foundry", label: "Foundry" }] : []),
     ...(f.floodlight ? [{ href: "/floodlight", label: "Floodlight" }] : []),
     ...(f.receipts ? [{ href: "/receipts", label: "Receipts" }] : []),
-    ...(f.broadside ? [{ href: "/broadside", label: "Broadside" }] : []),
   ];
   const meta = [
     { href: "/watchlist", label: "Watchlist" },

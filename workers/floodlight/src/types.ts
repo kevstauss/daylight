@@ -33,8 +33,8 @@ export interface Tracker {
   /**
    * Vendor account/property identifiers carried in the beacon — today the Meta pixel id from
    * `facebook.com/tr?id=<pixel id>`. These are PUBLIC advertiser identifiers (not PII), so they are
-   * NOT redacted, and they are the join key that links a tracker on a .gov page to an ad buy by the
-   * same account (Broadside). Absent when the vendor exposes none. Not part of the diff key
+   * NOT redacted; they say which advertiser account a .gov page reports to. Absent when the vendor
+   * exposes none. Not part of the diff key
    * (trackerKey stays vendor-level), so a changing id never reads as a tracker add/remove.
    */
   ids?: string[];

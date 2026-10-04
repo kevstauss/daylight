@@ -5,10 +5,10 @@ import { SITE_URL } from "@/lib/seo";
 
 // The sitemap is the discovery path for every detail page (domains, scorecards, snapshot
 // histories, change permalinks). These tests lock in that the per-URL Floodlight/Receipts pages
-// and the Broadside landing appear exactly when their module flag is on — a silently missing
+// appear exactly when their module flag is on — a silently missing
 // family of URLs is invisible in prod until someone checks Search Console.
 
-const FLAGS = ["FLAG_FLOODLIGHT", "FLAG_RECEIPTS", "FLAG_BROADSIDE"] as const;
+const FLAGS = ["FLAG_FLOODLIGHT", "FLAG_RECEIPTS"] as const;
 const saved: Record<string, string | undefined> = {};
 
 const SCORECARD_URL = "https://www.example.gov/";
@@ -45,12 +45,11 @@ afterEach(() => {
 });
 
 describe("sitemap", () => {
-  it("lists per-URL scorecard/snapshot pages and /broadside when their flags are on", () => {
+  it("lists per-URL scorecard/snapshot pages when their flags are on", () => {
     for (const f of FLAGS) process.env[f] = "1";
     const urls = sitemap().map((e) => e.url);
     expect(urls).toContain(`${SITE_URL}/floodlight/${encodeURIComponent(SCORECARD_URL)}`);
     expect(urls).toContain(`${SITE_URL}/receipts/${encodeURIComponent(SNAPSHOT_URL)}`);
-    expect(urls).toContain(`${SITE_URL}/broadside`);
   });
 
   it("omits them when the flags are off (an off module 404s)", () => {
@@ -58,7 +57,6 @@ describe("sitemap", () => {
     const urls = sitemap().map((e) => e.url);
     expect(urls.some((u) => u.includes("/floodlight/"))).toBe(false);
     expect(urls.some((u) => u.includes("/receipts/"))).toBe(false);
-    expect(urls).not.toContain(`${SITE_URL}/broadside`);
   });
 
   it("always lists the front door and evergreen pages", () => {

@@ -104,8 +104,6 @@ export const PAGE_DESCRIPTIONS = {
     "An archive of human-reviewed entries where no published Privacy Impact Assessment or SORN was found for a federal .gov collection as of the date shown, with the exact searches. No longer updated.",
   foundry:
     "Which build vendors quietly serve many federal agencies at once, and what is staged but not yet launched — a CT-and-registry build graph.",
-  broadside:
-    "What the federal government pays to advertise to Americans — new ads, estimated spend by category (as ranges), and the loop where an agency's site tracker meets its ad buy.",
   methods:
     "How Daylight works: every public data source it reads, its bot's identity and politeness, and its observational-only scope and guardrails.",
   faq:

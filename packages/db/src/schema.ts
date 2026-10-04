@@ -248,6 +248,8 @@ CREATE TABLE IF NOT EXISTS github_repos (
 );
 CREATE INDEX IF NOT EXISTS ix_github_org ON github_repos(org, created_at DESC);
 
+-- RETIRED 2026-10-04: Broadside was removed before it ever went live, and nothing reads or writes
+-- this table. The definition stays because the schema is additive-only (existing databases have it).
 -- Broadside (module 7): federal ad buys observed in a public ad library (Meta Ad Library / Google
 -- political-ads). Read-only, public-archive-only. HARD rule: spend + impressions are BUCKETS, stored
 -- AS RANGES (min/max bounds) — never a computed midpoint, the most common way this data is
