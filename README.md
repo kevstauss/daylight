@@ -20,7 +20,7 @@ as the EFF, The Markup, and EPIC.
   many distinct agencies build through one vendor, and projects staged with no `.gov` registered yet.
 - **Floodlight** — tracker & session-replay scorecards for public `.gov` pages.
 - **Receipts** — dated snapshot archive + removal ledger, with independent Wayback copies.
-- **Redtape** — PIA/SORN privacy-filing gap-finder (human-reviewed before anything publishes).
+- **Redtape** — retired (2026-10). An archive of human-reviewed PIA/SORN filing gaps stays at `/redtape`.
 
 ## Monorepo layout
 

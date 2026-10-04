@@ -1,9 +1,21 @@
 import { notFound } from "next/navigation";
 import Link from "next/link";
 import type { ChangeRow, SubdomainRow } from "@/lib/data";
-import { githubActivity, githubRepoStats, searchSubdomains, subdomainCount } from "@/lib/data";
+import { githubActivity, githubRepoStats, searchSubdomains, subdomainCount, subdomainMatchCount } from "@/lib/data";
 import { flags } from "@/lib/flags";
-import { EmptyState, Eyebrow, JumpRow, Panel, SeverityBadge, Timestamp } from "@/components/ui";
+import {
+  EmptyState,
+  Eyebrow,
+  FilterChip,
+  FoldList,
+  JumpRow,
+  Pager,
+  pageParam,
+  Panel,
+  SeverityBadge,
+  shortFlagReason,
+  Timestamp,
+} from "@/components/ui";
 import { ModuleIcon } from "@/components/module-icon";
 import { pageMetadata, PAGE_DESCRIPTIONS } from "@/lib/seo";
 import { JsonLd } from "@/components/json-ld";
@@ -20,12 +32,27 @@ export const dynamic = "force-dynamic";
 const str = (v: string | string[] | undefined): string =>
   (Array.isArray(v) ? v[0] : v)?.trim() ?? "";
 
-function labelsOf(row: SubdomainRow): string[] {
-  try {
-    return JSON.parse(row.labels ?? "[]") as string[];
-  } catch {
-    return [];
+const PAGE_SIZE = 200;
+
+const SEV_RANK: Record<string, number> = { high: 0, notable: 1 };
+
+/** Consecutive rows under one apex become one block: a backfill lands dozens of names for the same
+ *  apex at once, and a block with its flagged names first reads far faster than the same owner
+ *  line repeated on every row. Order between blocks stays newest-first. */
+function groupByApex(rows: SubdomainRow[]): { apex: string; org: string | null; rows: SubdomainRow[] }[] {
+  const groups: { apex: string; org: string | null; rows: SubdomainRow[] }[] = [];
+  for (const r of rows) {
+    const last = groups.at(-1);
+    if (last && last.apex === r.apex) last.rows.push(r);
+    else groups.push({ apex: r.apex, org: r.apex_owner_org, rows: [r] });
   }
+  for (const g of groups) {
+    g.rows = g.rows
+      .map((r, i) => ({ r, i }))
+      .sort((x, y) => (SEV_RANK[x.r.flag_severity ?? ""] ?? 2) - (SEV_RANK[y.r.flag_severity ?? ""] ?? 2) || x.i - y.i)
+      .map((x) => x.r);
+  }
+  return groups;
 }
 
 export default async function LookoutPage({
@@ -39,7 +66,23 @@ export default async function LookoutPage({
   const q = str(sp.q);
   const severity = ["high", "notable", "info"].includes(str(sp.severity)) ? str(sp.severity) : undefined;
 
-  const rows = safe(() => searchSubdomains({ q: q || undefined, severity, limit: 200 }), []);
+  const page = pageParam(sp.page);
+  // Changing the severity filter returns to page 1.
+  const pageHref = (sev: string, n = 1): string => {
+    const qs = new URLSearchParams();
+    if (q) qs.set("q", q);
+    if (sev) qs.set("severity", sev);
+    if (n > 1) qs.set("page", String(n));
+    const s = qs.toString();
+    return s ? `/lookout?${s}` : "/lookout";
+  };
+  const sevHref = (sev: string): string => pageHref(sev);
+
+  const matching = safe(() => subdomainMatchCount({ q: q || undefined, severity }), 0);
+  const rows = safe(
+    () => searchSubdomains({ q: q || undefined, severity, limit: PAGE_SIZE, offset: (page - 1) * PAGE_SIZE }),
+    [],
+  );
   const total = safe(() => subdomainCount(), 0);
   const ghEvents = f.github ? safe(() => githubActivity(30), [] as ChangeRow[]) : [];
   const ghStats = f.github ? safe(() => githubRepoStats(), { repos: 0, orgs: 0 }) : { repos: 0, orgs: 0 };
@@ -88,20 +131,12 @@ export default async function LookoutPage({
         </button>
       </form>
 
-      <div className="flex flex-wrap items-center gap-2 font-mono text-xs">
-        <Link
-          href={q ? `/lookout?q=${encodeURIComponent(q)}` : "/lookout"}
-          className={`rounded border px-3 py-1.5 ${!severity ? "border-ink text-ink" : "border-edge text-muted hover:text-ink"}`}
-        >
-          all
-        </Link>
-        <Link
-          href={q ? `/lookout?q=${encodeURIComponent(q)}&severity=high` : "/lookout?severity=high"}
-          className={`rounded border px-3 py-1.5 ${severity === "high" ? "border-alarm text-alarm" : "border-edge text-muted hover:text-ink"}`}
-        >
-          high only
-        </Link>
-        <Link href="/lookout/feed.xml" className="rounded border border-edge px-3 py-1.5 text-muted hover:text-ink">
+      <div className="flex flex-wrap items-center gap-1.5">
+        <FilterChip href={sevHref("")} active={!severity}>All</FilterChip>
+        <FilterChip href={sevHref("high")} active={severity === "high"}>High</FilterChip>
+        <FilterChip href={sevHref("notable")} active={severity === "notable"}>Notable</FilterChip>
+        <FilterChip href={sevHref("info")} active={severity === "info"}>Info</FilterChip>
+        <Link href="/lookout/feed.xml" className="link ml-2 font-mono text-xs">
           feed (RSS)
         </Link>
       </div>
@@ -112,34 +147,57 @@ export default async function LookoutPage({
           hint="Run the Lookout backfill (crt.sh) to populate cert history for the watched apexes."
         />
       ) : (
-        <Panel>
-          <ul className="divide-y divide-edge">
-            {rows.map((r) => (
-              <li key={r.fqdn} className="flex items-start gap-3 px-4 py-3">
-                <SeverityBadge severity={r.flag_severity ?? "info"} />
-                <div className="min-w-0 flex-1">
-                  <div className="flex flex-wrap items-baseline gap-x-2">
-                    <span className="font-mono text-sm text-ink">{r.fqdn}</span>
-                    {labelsOf(r).map((l) => (
-                      <span key={l} className="font-mono text-[10px] text-faint">
-                        {l}
-                      </span>
-                    ))}
-                  </div>
-                  {r.flag_reason ? <p className="mt-0.5 text-xs text-muted">{r.flag_reason}</p> : null}
-                  <div className="mt-1 flex flex-wrap items-center gap-x-3 text-xs text-faint">
-                    <Link href={`/domain/${encodeURIComponent(r.apex)}`} className="link">
-                      {r.apex}
+        <div className="space-y-3">
+          {groupByApex(rows).map((g, gi) => {
+            const flagged = g.rows.filter((r) => r.flag_severity === "high" || r.flag_severity === "notable").length;
+            return (
+              <Panel key={`${g.apex}-${gi}`}>
+                <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5 border-b border-edge bg-paper/70 px-4 py-2">
+                  <div className="flex min-w-0 flex-wrap items-baseline gap-x-2.5">
+                    <Link href={`/domain/${encodeURIComponent(g.apex)}`} className="link font-mono text-sm">
+                      {g.apex}
                     </Link>
-                    {r.apex_owner_org ? <span>{r.apex_owner_org}</span> : null}
-                    <Timestamp iso={r.first_seen} prefix="first seen" />
+                    {g.org ? <span className="text-xs text-muted">{g.org}</span> : null}
                   </div>
+                  <span className="font-mono text-[11px] text-faint">
+                    {g.rows.length} subdomain{g.rows.length === 1 ? "" : "s"}
+                    {flagged ? ` · ${flagged} flagged` : ""}
+                  </span>
                 </div>
-              </li>
-            ))}
-          </ul>
-        </Panel>
+                <FoldList items={g.rows} initial={Math.max(6, flagged)} noun="subdomain">
+                  {(r) => {
+                    const why = shortFlagReason(r.flag_reason, r.apex);
+                    return (
+                      <li key={r.fqdn} className="flex items-start gap-3 px-4 py-2">
+                        <SeverityBadge severity={r.flag_severity ?? "info"} />
+                        <div className="flex min-w-0 flex-1 flex-col gap-x-3 gap-y-0.5 sm:flex-row sm:items-baseline sm:justify-between">
+                          <div className="min-w-0">
+                            <Link
+                              href={`/domain/${encodeURIComponent(r.fqdn)}`}
+                              className="break-all font-mono text-sm text-ink underline decoration-transparent underline-offset-2 hover:decoration-alarm"
+                            >
+                              {r.fqdn}
+                            </Link>
+                            {why ? <span className="ml-2 text-xs text-muted">{why}</span> : null}
+                          </div>
+                          <Timestamp iso={r.first_seen} prefix="first seen" />
+                        </div>
+                      </li>
+                    );
+                  }}
+                </FoldList>
+              </Panel>
+            );
+          })}
+        </div>
       )}
+      <Pager
+        page={page}
+        pageSize={PAGE_SIZE}
+        total={matching}
+        hrefFor={(n) => pageHref(severity ?? "", n)}
+        noun="subdomains"
+      />
       </section>
 
       {/* ── Federal GitHub activity — the same "existence, never access" watch, aimed at code ── */}

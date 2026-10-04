@@ -28,13 +28,13 @@ export function GET(): Response {
   const modules: string[] = [];
   if (f.registry) {
     modules.push(`- [Registry](${u("/registry")}): Search who owns each federal .gov domain, from CISA's public dotgov-data.`);
-    modules.push(`- [Domain dashboard](${u("/domain/vote.gov")}): Composite per-domain record — ownership, certificates, trackers, and filing status. Replace \`vote.gov\` in the path with any federal .gov domain.`);
+    modules.push(`- [Domain dashboard](${u("/domain/vote.gov")}): Composite per-domain record — ownership, certificates, subdomains, trackers, and removals, with its own RSS/JSON feed at /domain/{name}/feed.xml. Replace \`vote.gov\` in the path with any federal .gov domain.`);
     modules.push(`- [Ledger](${u("/ledger")}): Every change to .gov ownership and security contacts, diffed daily from the registry.`);
   }
   if (f.lookout) modules.push(`- [Lookout](${u("/lookout")}): New federal .gov subdomains the day their TLS certificate first appears in public Certificate Transparency logs.`);
   if (f.floodlight) modules.push(`- [Floodlight](${u("/floodlight")}): Trackers, session replay, and analytics disguised as first-party traffic on public .gov pages.`);
   if (f.receipts) modules.push(`- [Receipts](${u("/receipts")}): A dated, archived removal ledger — what privacy notice, seal, tracker, or form field was present and then vanished.`);
-  if (f.redtape) modules.push(`- [Redtape](${u("/redtape")}): Federal .gov collections of personal data with no published Privacy Impact Assessment or SORN found (human-reviewed).`);
+  if (f.redtape) modules.push(`- [Redtape](${u("/redtape")}): Archive, no longer updated (closed 2026-10-04): human-reviewed entries where no published Privacy Impact Assessment or SORN was found as of the date shown.`);
   if (f.foundry) modules.push(`- [Foundry](${u("/foundry")}): Which build vendors quietly serve many federal agencies at once, and what is staged but not yet launched.`);
   if (f.broadside) modules.push(`- [Broadside](${u("/broadside")}): What the federal government pays to advertise to Americans — new ads, estimated spend by category (as ranges), and the loop where an agency's site tracker meets its ad buy.`);
 

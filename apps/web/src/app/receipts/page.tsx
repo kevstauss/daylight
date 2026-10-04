@@ -12,7 +12,17 @@ import {
   type SnapshotRow,
 } from "@/lib/data";
 import { flags } from "@/lib/flags";
-import { EmptyState, Eyebrow, JumpRow, Panel, SeverityBadge, Timestamp } from "@/components/ui";
+import {
+  DayHeading,
+  EmptyState,
+  Eyebrow,
+  FoldList,
+  groupByDay,
+  JumpRow,
+  Panel,
+  SeverityBadge,
+  Timestamp,
+} from "@/components/ui";
 import { ModuleIcon } from "@/components/module-icon";
 import { pageMetadata, PAGE_DESCRIPTIONS } from "@/lib/seo";
 import { JsonLd } from "@/components/json-ld";
@@ -82,27 +92,36 @@ export default function ReceiptsPage() {
           />
         ) : (
           <Panel>
-            <ul className="divide-y divide-edge">
-              {ledger.map((c) => (
-                <li key={c.id} className="flex items-start gap-3 px-4 py-3">
-                  <SeverityBadge severity={c.severity} />
-                  <div className="min-w-0 flex-1">
-                    <p className="text-sm text-ink">
-                      {c.reason ?? `${c.field ?? "item"} removed from ${c.domain}`}
-                    </p>
-                    <div className="mt-0.5 flex flex-wrap items-center gap-x-3 text-xs">
-                      <Link href={`/domain/${encodeURIComponent(c.domain)}`} className="link">
-                        {c.domain}
-                      </Link>
-                      {c.old_value ? (
-                        <span className="font-mono text-faint">was: {c.old_value}</span>
-                      ) : null}
-                      <Timestamp iso={c.detected_at} prefix="vanished" />
-                    </div>
-                  </div>
-                </li>
-              ))}
-            </ul>
+            {groupByDay(ledger, (c) => c.detected_at).map((g) => (
+              <section key={g.day}>
+                <DayHeading day={g.day} count={g.rows.length} noun="removal" />
+                <ul className="divide-y divide-edge border-b border-edge last:border-b-0">
+                  {g.rows.map((c) => {
+                    const title = c.reason ?? `${c.field ?? "item"} removed from ${c.domain}`;
+                    return (
+                      <li key={c.id} className="flex items-start gap-3 px-4 py-3">
+                        <SeverityBadge severity={c.severity} />
+                        <div className="min-w-0 flex-1">
+                          <Link
+                            href={`/change/${c.id}`}
+                            className="text-sm text-ink underline decoration-transparent underline-offset-2 hover:decoration-alarm"
+                          >
+                            {title}
+                          </Link>
+                          <div className="mt-0.5 flex flex-wrap items-center gap-x-3 text-xs">
+                            <Link href={`/domain/${encodeURIComponent(c.domain)}`} className="link">
+                              {c.domain}
+                            </Link>
+                            <WasValue value={c.old_value} title={title} />
+                            <Timestamp iso={c.detected_at} prefix="vanished" part="time" />
+                          </div>
+                        </div>
+                      </li>
+                    );
+                  })}
+                </ul>
+              </section>
+            ))}
           </Panel>
         )}
         <p className="text-xs text-faint">
@@ -123,8 +142,8 @@ export default function ReceiptsPage() {
               here rather than omitted: a page we cannot see is a gap in the record, not an absence
               of one.
             </p>
-            <ul className="divide-y divide-edge">
-              {uncaptured.map((u) => (
+            <FoldList items={uncaptured} initial={8} noun="page">
+              {(u) => (
                 <li key={u.host} className="flex flex-wrap items-baseline gap-x-3 gap-y-1 px-4 py-2.5">
                   <Link href={`/domain/${encodeURIComponent(u.host)}`} className="link font-mono text-xs">
                     {u.host}
@@ -144,8 +163,8 @@ export default function ReceiptsPage() {
                     what the Archive holds ↗
                   </a>
                 </li>
-              ))}
-            </ul>
+              )}
+            </FoldList>
           </Panel>
         </section>
       ) : null}
@@ -332,6 +351,19 @@ function fmtDrift(mins: number | null): string {
   const h = Math.round(mins / 60);
   if (h < 48) return `${h} h`;
   return `${Math.round(h / 24)} days`;
+}
+
+/** What was there before it vanished. Left out when the headline already names it (a removed
+ *  tracker's vendor), and a content hash is cut to a recognisable prefix with the full value on
+ *  hover — 64 hex characters in the middle of a row is noise, not evidence. */
+function WasValue({ value, title }: { value: string | null; title: string }) {
+  if (!value || title.includes(value)) return null;
+  const isHash = /^[0-9a-f]{40,}$/i.test(value);
+  return (
+    <span className="font-mono text-faint" title={isHash ? value : undefined}>
+      was: {isHash ? `${value.slice(0, 12)}…` : value}
+    </span>
+  );
 }
 
 /** A present/absent fact, stated plainly. "Present" (a privacy notice, a seal) reads as the

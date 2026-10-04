@@ -12,7 +12,7 @@ import { ThemeToggle } from "@/components/theme-toggle";
 import { SupportBanner } from "@/components/support-banner";
 import { BackToTop } from "@/components/back-to-top";
 import { flags } from "@/lib/flags";
-import { CREDIT_LINE, FUNDING_URL, HEADER_TAGLINE, SITE_NAME, SITE_TAGLINE } from "@/lib/site";
+import { CREDIT_LINE, FUNDING_URL, SITE_NAME, SITE_TAGLINE } from "@/lib/site";
 import { absolute, metadataBase, SITE_URL } from "@/lib/seo";
 import { JsonLd } from "@/components/json-ld";
 import { siteGraphLd } from "@/lib/structured-data";
@@ -84,7 +84,6 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
     ...(f.foundry ? [{ href: "/foundry", label: "Foundry" }] : []),
     ...(f.floodlight ? [{ href: "/floodlight", label: "Floodlight" }] : []),
     ...(f.receipts ? [{ href: "/receipts", label: "Receipts" }] : []),
-    ...(f.redtape ? [{ href: "/redtape", label: "Redtape" }] : []),
     ...(f.broadside ? [{ href: "/broadside", label: "Broadside" }] : []),
   ];
   const meta = [
@@ -112,6 +111,9 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
                 <span className="kicker hidden sm:inline">federal .gov watch</span>
               </Link>
               <div className="flex shrink-0 items-center gap-2">
+                <div className="hidden w-64 sm:block">
+                  <GlobalSearch variant="compact" />
+                </div>
                 <Link
                   href="/feed.xml"
                   aria-label="Global RSS feed"
@@ -123,23 +125,17 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
                 <MobileNav items={modules} meta={meta} />
               </div>
             </div>
-            {/* Inline nav on sm+; on mobile it collapses into the MobileNav hamburger above. */}
+            {/* Inline nav on sm+; on mobile it collapses into the MobileNav hamburger above, and the
+                lookup (in the top row on sm+) takes this row instead. */}
             <div className="hidden pb-3 sm:block">
               <MainNav items={modules} meta={meta} />
             </div>
-            <p className="max-w-measure pb-2.5 text-[13px] leading-snug text-muted">
-              {HEADER_TAGLINE}
-            </p>
-            <div className="hidden items-center gap-2 pb-2 font-mono text-[10px] uppercase tracking-[0.12em] text-faint sm:flex">
-              <span className="inline-block h-[7px] w-[7px] shrink-0 rounded-full border border-alarm bg-alarm/60" />
-              observational · public data only · every record timestamped &amp; source-linked
-            </div>
-            <div className="pb-3">
+            <div className="pb-3 sm:hidden">
               <GlobalSearch variant="compact" />
             </div>
           </header>
 
-          <main id="main" tabIndex={-1} className="flex-1 py-9 focus:outline-none">
+          <main id="main" tabIndex={-1} className="flex-1 py-7 focus:outline-none">
             {children}
           </main>
 
@@ -163,6 +159,7 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
               <Link href="/faq" className="link">FAQ</Link>
               <Link href="/watchlist" className="link">Watchlist</Link>
               <Link href="/corrections" className="link">Corrections</Link>
+              {f.redtape ? <Link href="/redtape" className="link">Filing gaps (archive)</Link> : null}
               <Link href="/changelog" className="link">Changelog</Link>
               <Link href="/privacy" className="link">Privacy</Link>
               <Link href="/feed.xml" className="link">Global feed</Link>

@@ -65,11 +65,11 @@ describe("pageMetadata", () => {
 describe("robots", () => {
   const r = robots();
 
-  it("allows all and disallows only /review", () => {
+  it("allows all and disallows nothing", () => {
     const rules = Array.isArray(r.rules) ? r.rules : [r.rules];
     const star = rules.find((x) => x.userAgent === "*");
     expect(star?.allow).toBe("/");
-    expect(star?.disallow).toContain("/review");
+    expect(star?.disallow).toBeUndefined();
   });
 
   it("names the major AI crawlers with an allow rule", () => {

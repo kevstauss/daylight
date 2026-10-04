@@ -99,13 +99,13 @@ const HEURISTICS: { name: string; plain: string; technical: string; clears: stri
       "Cosmetic churn that doesn't change any tracked dimension; nothing from behind an access gate is ever snapshotted.",
   },
   {
-    name: "Filing-gap findings (Redtape)",
+    name: "Filing-gap findings (Redtape) — archived",
     plain:
-      "When a site appears to collect personal information, we check the government's own public record for the privacy filing the law generally requires — and a human reviews every finding before it's published. We show the exact searches, and we never say anyone broke the law.",
+      "Until October 2026, Daylight checked the public record for the privacy filing the law generally requires when a site collects personal information. That check has stopped. The entries already published stay up as a dated archive; they are not re-checked, so a filing may have been published since.",
     technical:
-      "An AI research agent searches the Federal Register and returns references or a documented negative with the queries run. A hard human-approval gate (enforced in the data layer) means nothing publishes without review AND a non-empty query/source trail. Findings are phrased as observation, dated, and retractable via /corrections.",
+      "The archived entries were drafted by an AI research agent searching the Federal Register, and each was reviewed by a human before publication, with the queries run recorded beside it. The agent no longer runs and no new entries are added. Domain pages now link to the Federal Register search instead, so a reader can run the check directly.",
     clears:
-      "Collections with a covering SORN/PIA on file (found = no gap), and anything a reviewer holds or rejects.",
+      "Nothing new is assessed. An archived entry can still be retracted via /corrections.",
   },
 ];
 
@@ -236,14 +236,13 @@ export default function MethodsPage() {
 
       <h2>Where AI is used</h2>
       <p>
-        One module uses an AI model: <strong>Redtape</strong>, the privacy-filing gap-finder. An
-        automated researcher drafts an assessment by searching the public Federal Register and
-        records the exact queries it ran. <strong>Nothing it produces is published automatically.</strong>{" "}
-        A human reviews every finding behind a gate enforced in the data layer, and only human-approved
-        items with a re-runnable search trail ever appear on <Link href="/redtape">/redtape</Link>.
-        Everywhere AI-drafted text appears, it is labeled as such, and fact is distinguished from
-        inference. The rest of Daylight — Ledger, Lookout, Floodlight, Receipts — is deterministic
-        code with no model in the loop.
+        <strong>No AI model runs anywhere in Daylight today.</strong> Ledger, Lookout, Foundry,
+        Floodlight and Receipts are deterministic code. One retired module did use a model:{" "}
+        <strong>Redtape</strong>, the privacy-filing gap-finder, closed in October 2026. An automated
+        researcher drafted each assessment by searching the public Federal Register, and a human
+        reviewed every one before it was published. Those entries remain on{" "}
+        <Link href="/redtape">/redtape</Link> as a dated archive, labeled as AI-drafted and
+        human-reviewed, with fact distinguished from inference.
       </p>
 
       <h2>Open &amp; machine-readable</h2>

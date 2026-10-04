@@ -11,9 +11,6 @@ const CADENCE: Record<string, { maxHours: number; expected: string; flag: keyof 
   // Receipts runs Mon+Thu (2x/week). Max normal gap is the Thu→Mon stretch (~4 days), so 5 days
   // is overdue — tight enough that a dead scheduler surfaces within days, not weeks.
   receipts: { maxHours: 24 * 5, expected: "twice weekly (Mon & Thu)", flag: "receipts" },
-  // Redtape runs on the 1st & 15th. Max normal gap is the 15th→1st stretch of a 31-day month
-  // (17 days), so 19 days is overdue.
-  redtape: { maxHours: 24 * 19, expected: "every other week (1st & 15th)", flag: "redtape" },
   foundry: { maxHours: 36, expected: "daily", flag: "foundry" },
   // Site Scanning ingests GSA's daily bulk dump (~1-day lag), so a >36h gap is overdue. It is
   // breadth infrastructure feeding Floodlight, not a module — but a silently-dead ingest still

@@ -131,7 +131,7 @@ event. Build status below reflects `CHANGELOG.md` (source of truth for what's li
 | 2 | **Lookout** (`workers/lookout`) | New certs / new subdomains | CT logs via crt.sh | **Live behind `FLAG_LOOKOUT`** — crt.sh backfill; certstream (real-time) deferred |
 | 3 | **Floodlight** (`workers/floodlight`) | Trackers & session-replay on live pages | Live page source (Playwright) | **Engine live** behind `FLAG_FLOODLIGHT`; live capture behind `FLAG_FLOODLIGHT_SCAN` |
 | 4 | **Receipts** (`workers/receipts`) | Snapshots + what quietly changed/vanished | Rendered page + screenshot + Wayback | **Diff/removal engine live** behind `FLAG_RECEIPTS`; live capture deferred |
-| 5 | **Redtape** (`workers/redtape`) | PII collection with no PIA/SORN | Federal Register API + PIA inventories | **Pipeline + human gate live** behind `FLAG_REDTAPE`; live AI researcher needs `ANTHROPIC_API_KEY` |
+| 5 | **Redtape** (`workers/redtape`) | PII collection with no PIA/SORN | Federal Register API + PIA inventories | **Retired 2026-10-04.** Not scheduled, no `/review`, no API calls. `FLAG_REDTAPE` stays on only to serve the published entries as an archive |
 | 6 | **Daylight** (`apps/web`) | Everything, per domain | composes 1–5 | **Composite `/domain/{name}` live** (`packages/enrich` joins the modules) |
 
 "Deferred" almost always means *the engine is built and fixture-tested; only the live ingest
@@ -219,8 +219,7 @@ the config.
 - **CI/CD:** `.github/workflows/ci.yml` — typecheck + test on every push/PR; auto-deploy to Fly on
   green `main` **once `FLY_API_TOKEN` is set** as a repo secret (skips cleanly until then).
 - **Secrets** (via `fly secrets set`, never in the repo): `DAYLIGHT_CONTACT` (real contact for
-  `/methods`), `DAYLIGHT_REVIEW_TOKEN` (gates `/review`; the queue 404s without it),
-  `ANTHROPIC_API_KEY` + optional `DAYLIGHT_REDTAPE_MODEL` (Redtape researcher), `IA_S3_ACCESS_KEY`
+  `/methods`), `IA_S3_ACCESS_KEY`
   / `IA_S3_SECRET` (authenticated Wayback). The Ko-fi support ask is on by default; non-secret
   `DAYLIGHT_KOFI` (in `fly.toml [env]`) overrides the handle or blanks it to hide. See
   `HOSTING.md` §3.
@@ -254,7 +253,9 @@ the config.
 
 ### AI agent (Redtape) conventions
 
-The Redtape researcher (`workers/redtape/src/agent.ts`) is the one LLM in the stack. When touching it:
+**Retired 2026-10-04: nothing schedules or calls the researcher, and prod has no `ANTHROPIC_API_KEY`.
+Don't re-wire it into `instrumentation.ts` without Kevin asking.** The code stays for reference. The
+Redtape researcher (`workers/redtape/src/agent.ts`) was the one LLM in the stack. If it is ever revived:
 
 - **Model-agnostic + deferred.** `Researcher` is an interface; CI injects a mock. The real
   implementation (`claudeResearcher`) uses the Anthropic Messages API with **tool use** (it
@@ -277,9 +278,9 @@ Home `/` (front door + recent activity) · `/registry` (owner search) · `/domai
 dashboard) · `/ledger` `/lookout` `/floodlight` `/receipts` `/redtape` (per-module) ·
 `/floodlight/scan` (on-demand URL scorecard) · `/compare` · `/change/{id}` (permalink) ·
 `/corrections` (public retraction ledger) · `/methods` · `/status` + `/status.json` · `/privacy`
-(first-party aggregate-only analytics; **no IP/UA/cookie ever stored**) · `/review` (internal,
+(first-party aggregate-only analytics; **no IP/UA/cookie ever stored**) · ~~`/review`~~ (removed 2026-10-04; was internal,
 token-gated, `noindex`) · `/changelog` · `/watchlist`. Feeds: global `/feed.xml` + `/feed.json` and
-per-module `/{module}/feed.{xml,json}`. Public JSON API: `/api/v1/{changes,domains,domain/[name],
+per-module `/{module}/feed.{xml,json}`, plus per-name `/domain/{name}/feed.{xml,json}`. Public JSON API: `/api/v1/{changes,domains,domain/[name],
 subdomains,scorecards,gaps}`. Security headers (per-request nonce CSP) live in
 `apps/web/src/middleware.ts`.
 

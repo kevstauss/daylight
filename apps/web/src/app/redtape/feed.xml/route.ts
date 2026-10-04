@@ -15,9 +15,9 @@ export function GET(req: Request): Response {
     rows = [];
   }
   const xml = renderRss(rows.map(gapToFeedEntry), {
-    title: `${SITE_NAME} — reviewed filing gaps`,
+    title: `${SITE_NAME} — reviewed filing gaps (archive)`,
     description:
-      "Human-reviewed PIA/SORN filing gaps: federal sites collecting PII with no published filing found as of the date shown, with the search trail.",
+      "Archive, no longer updated. Human-reviewed PIA/SORN filing gaps: federal sites collecting PII with no published filing found as of the date shown, with the search trail.",
     siteUrl: origin,
     feedUrl: `${origin}/redtape/feed.xml`,
   });

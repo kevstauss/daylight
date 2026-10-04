@@ -3,8 +3,6 @@
 export const SITE_NAME = "Daylight";
 export const SITE_TAGLINE =
   "A public, observational watchdog for federal .gov infrastructure.";
-/** Short masthead subtitle (a compressed version of the homepage hero line). */
-export const HEADER_TAGLINE = "Who runs the federal web, and what quietly changes.";
 
 /** Configured public origin (no trailing slash). Feeds fall back to the request origin. */
 export function configuredSiteUrl(): string {
@@ -154,10 +152,10 @@ export const DATA_SOURCES: {
   {
     name: "Federal Register API",
     url: "https://www.federalregister.gov/developers/documentation/api/v1",
-    use: "The government's own public record of privacy filings. When a site collects personal information, the law generally requires a published privacy notice; we search this record to see whether one exists — and show you the exact searches we ran.",
-    technical: "An AI research agent (behind a human-approval gate — see below) searches the Federal Register for SORNs matching a collection, returning references OR a documented negative with the exact queries run. Only human-reviewed, published gaps ever appear on /redtape, and only with a non-empty query + source trail so the negative is re-runnable. Copy is constrained to observation (\"no published PIA found as of {date}; searches below\"), never \"illegal.\" PIAs aren't in the Federal Register — they live on each agency's own privacy pages — so the researcher also web-searches the operating agency's PIA inventory and reads it directly (guarded, .gov-only, redacted) to check the PIA leg, not just the SORN.",
-    cadence: "On new collection detected + monthly re-sweep (human-gated).",
-    phase: "Redtape (gap-finder + human gate live)",
+    use: "The government's own public record of privacy filings. Daylight no longer searches it itself. Each domain page links to a pre-filled Federal Register search, so you can check for a filing directly.",
+    technical: "Until 2026-10-04 an AI research agent, behind a human-approval gate, searched the Federal Register for SORNs matching a collection. That agent is retired. The entries it produced and a human approved remain on /redtape as a dated archive, each with its query and source trail. They are not re-checked.",
+    cadence: "Not polled. Archive closed 2026-10-04.",
+    phase: "Redtape (archived)",
   },
 ];
 

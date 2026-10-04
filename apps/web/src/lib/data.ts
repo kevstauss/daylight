@@ -97,13 +97,14 @@ export function listChangesFiltered(f: {
 }
 
 export function ledgerChanges(
-  opts: { severity?: string; flag?: FlagKind; limit?: number } = {},
+  opts: { severity?: string; flag?: FlagKind; limit?: number; offset?: number } = {},
 ): ChangeRow[] {
   return getDb().listChanges({
     module: "ledger",
     severity: opts.severity,
     flag: opts.flag,
     limit: opts.limit ?? 100,
+    offset: opts.offset,
   });
 }
 
@@ -132,6 +133,22 @@ export function domainFirstSeen(name: string): {
 
 export function domainHistoryRows(name: string): ChangeRow[] {
   return getDb().domainHistory(name);
+}
+
+/** The newest changes recorded for one name — an apex, or a subdomain Lookout has seen — for the
+ *  per-domain feeds. Null when Daylight has no record of the name at all (the feed 404s). */
+export function domainFeedRows(name: string, limit = 100): ChangeRow[] | null {
+  const db = getDb();
+  const domain = name.trim().toLowerCase();
+  if (db.getDomain(domain)) return db.domainHistory(domain).reverse().slice(0, limit);
+  const sub = subdomainRow(domain);
+  if (!sub) return null;
+  // A subdomain's only change is its own first sighting, filed under its apex.
+  return db
+    .domainHistory(sub.apex)
+    .filter((c) => c.module === "lookout" && (c.reason ?? "").startsWith(`new subdomain ${sub.fqdn} `))
+    .reverse()
+    .slice(0, limit);
 }
 
 /** A single change by id — the /change/{id} permalink. */
@@ -213,8 +230,17 @@ export function scorecardsForHost(host: string): ScorecardRow[] {
     });
 }
 
-export function searchSubdomains(f: { q?: string; severity?: string; limit?: number }): SubdomainRow[] {
+export function searchSubdomains(f: {
+  q?: string;
+  severity?: string;
+  limit?: number;
+  offset?: number;
+}): SubdomainRow[] {
   return getDb().searchSubdomains(f);
+}
+
+export function subdomainMatchCount(f: { q?: string; severity?: string }): number {
+  return getDb().countSubdomains(f);
 }
 
 export function subdomainCount(): number {
@@ -236,6 +262,29 @@ export function floodlightScorecards(opts: { severity?: string; limit?: number }
 
 export function floodlightChanges(opts: { severity?: string; limit?: number } = {}): ChangeRow[] {
   return getDb().listChanges({ module: "floodlight", severity: opts.severity, limit: opts.limit ?? 50 });
+}
+
+export interface FloodlightTotals {
+  pages: number;
+  withTrackers: number;
+  sessionReplay: number;
+  proxied: number;
+  noPrivacyNotice: number;
+}
+
+/** Counts across every scored page — the summary line above the /floodlight list. */
+export function floodlightTotals(): FloodlightTotals {
+  const row = getDb()
+    .sql.prepare(
+      `SELECT COUNT(*) AS pages,
+              COALESCE(SUM(CASE WHEN tracker_count > 0 THEN 1 ELSE 0 END), 0) AS withTrackers,
+              COALESCE(SUM(CASE WHEN session_replay = 1 THEN 1 ELSE 0 END), 0) AS sessionReplay,
+              COALESCE(SUM(CASE WHEN first_party_proxied = 1 THEN 1 ELSE 0 END), 0) AS proxied,
+              COALESCE(SUM(CASE WHEN privacy_notice_url IS NULL OR privacy_notice_url = '' THEN 1 ELSE 0 END), 0) AS noPrivacyNotice
+         FROM scorecards`,
+    )
+    .get() as FloodlightTotals;
+  return row;
 }
 
 export function scorecardCount(): number {
@@ -310,51 +359,11 @@ export function snapshotCount(): number {
   return row.n;
 }
 
-// ---- Redtape (Phase 5) — public read-path goes through the human gate ------
+// ---- Redtape (archive) — the public read-path goes through the human gate ------
 
 /** ONLY human-reviewed + published gaps (the gate lives in @daylight/db.publicGaps). */
 export function publicGaps(limit = 100): GapRow[] {
   return getDb().publicGaps(limit);
-}
-
-/** Internal only — unreviewed gaps awaiting a human decision. Never a public path. */
-export function reviewQueue(limit = 200): GapRow[] {
-  return getDb().reviewQueueGaps(limit);
-}
-
-export function reviewGap(
-  id: number,
-  opts: {
-    published: boolean;
-    reviewerNote?: string | null;
-    disposition?: string | null;
-    assessment?: string | null;
-    confidence?: number | null;
-  },
-): void {
-  getDb().reviewGap(id, opts);
-}
-
-export function saveGapNote(
-  id: number,
-  opts: { reviewerNote?: string | null; assessment?: string | null; confidence?: number | null },
-): void {
-  getDb().saveGapNote(id, opts);
-}
-
-/** Internal only — reviewed gaps except held (published/rejected), for the /review "Reviewed" panel. */
-export function reviewedGaps(limit = 50): GapRow[] {
-  return getDb().reviewedGaps(limit);
-}
-
-/** Internal only — gaps held to revisit later, for the /review "Held" section. */
-export function heldGaps(limit = 50): GapRow[] {
-  return getDb().heldGaps(limit);
-}
-
-/** Internal only — return a reviewed gap to the queue to revise the decision. */
-export function reopenGapForRevision(id: number): void {
-  getDb().reopenGapForRevision(id);
 }
 
 // ---- Analytics (first-party, aggregate-only) — powers /privacy ------------

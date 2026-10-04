@@ -10,11 +10,14 @@ import { JsonLd } from "@/components/json-ld";
 import { breadcrumbLd, webPageLd } from "@/lib/structured-data";
 
 export const metadata = pageMetadata({
-  title: "Redtape — filing gaps",
+  title: "Redtape — filing gaps (archive)",
   description: PAGE_DESCRIPTIONS.redtape,
   path: "/redtape",
   feeds: { rss: "/redtape/feed.xml", json: "/redtape/feed.json" },
 });
+/** The day the gap-finder was retired; the list below is frozen as of then. */
+const ARCHIVED_ON = "October 4, 2026";
+
 export const dynamic = "force-dynamic";
 
 const parse = (json: string | null): string[] => {
@@ -47,21 +50,29 @@ export default function RedtapePage() {
       <JsonLd data={webPageLd({ type: "CollectionPage", name: "Redtape", description: PAGE_DESCRIPTIONS.redtape, path: "/redtape" })} />
       <JsonLd data={breadcrumbLd([{ name: "Daylight", path: "/" }, { name: "Redtape", path: "/redtape" }])} />
       <div>
-        <div className="flex items-center gap-2.5"><ModuleIcon name="redtape" className="h-6 w-6 shrink-0 text-ink" /><h1 className="text-2xl font-semibold tracking-tight">Filing gaps</h1></div>
+        <div className="flex items-center gap-2.5"><ModuleIcon name="redtape" className="h-6 w-6 shrink-0 text-ink" /><h1 className="text-2xl font-semibold tracking-tight">Filing gaps (archive)</h1></div>
         <p className="mt-1 max-w-2xl text-sm text-muted">
           Federal sites that collect personal information are required to publish a Privacy Impact
           Assessment (E-Gov Act §208) and, for a system of records, a System of Records Notice
           (Privacy Act). This page lists sites where, <strong>as of the date shown</strong>, a
-          published filing could not be found — with the collection evidence and the exact searches
-          run, so anyone can re-check. Every entry here has been <strong>reviewed by a human</strong>{" "}
-          before publication. We state what was and wasn&rsquo;t found; we never assert illegality.
+          published filing could not be found, with the collection evidence and the exact searches
+          run. Every entry was <strong>reviewed by a human</strong> before publication. We state
+          what was and wasn&rsquo;t found; we never assert illegality.
         </p>
       </div>
 
+      <Panel className="border-signal/50 px-4 py-3">
+        <p className="text-sm text-ink">This is an archive. It is no longer updated.</p>
+        <p className="mt-1 max-w-measure text-sm leading-relaxed text-muted">
+          Daylight stopped checking for privacy filings on {ARCHIVED_ON}. The entries below are kept
+          as a dated record and are not re-checked, so a filing may have been published since. To
+          check a site now, open its domain page for a pre-filled Federal Register search.
+        </p>
+      </Panel>
+
       {gaps.length === 0 ? (
         <EmptyState
-          title="No reviewed filing gaps published yet."
-          hint="The gap-finder + the human-approval gate are live and tested; nothing agent-generated is ever published without human review. Reviewed items appear here."
+          title="No filing gaps were published."
         />
       ) : (
         <div className="space-y-3">
@@ -86,21 +97,27 @@ export default function RedtapePage() {
                 </div>
 
                 {g.fact_vs_inference_notes ? (
-                  <p className="mt-2 text-sm text-muted">{g.fact_vs_inference_notes}</p>
+                  <p className="mt-2 max-w-measure text-sm leading-relaxed text-muted">{g.fact_vs_inference_notes}</p>
                 ) : null}
 
                 <Trail label="Collection evidence" items={parse(g.collects_pii_evidence_json)} />
-                <Trail label="Searches run" items={parse(g.queries_run_json)} mono />
-                <Trail label="Sources checked" items={parse(g.sources_checked_json)} mono />
                 {parse(g.pia_refs_json).length > 0 ? (
                   <Trail label="PIA references" items={parse(g.pia_refs_json)} mono />
                 ) : null}
                 {parse(g.sorn_refs_json).length > 0 ? (
                   <Trail label="SORN references" items={parse(g.sorn_refs_json)} mono />
                 ) : null}
+                <details className="mt-2">
+                  <summary className="cursor-pointer select-none font-mono text-xs text-muted hover:text-ink">
+                    Search trail — {parse(g.queries_run_json).length} searches,{" "}
+                    {parse(g.sources_checked_json).length} sources
+                  </summary>
+                  <Trail label="Searches run" items={parse(g.queries_run_json)} mono />
+                  <Trail label="Sources checked" items={parse(g.sources_checked_json)} mono />
+                </details>
 
                 {g.reviewer_note ? (
-                  <p className="mt-2 border-t border-edge pt-2 text-xs text-faint">
+                  <p className="mt-3 max-w-measure border-t border-edge pt-2 text-xs leading-relaxed text-faint">
                     Reviewer note: {g.reviewer_note}
                   </p>
                 ) : null}

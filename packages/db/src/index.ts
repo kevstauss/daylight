@@ -38,12 +38,29 @@ export interface SearchFilter {
   limit?: number;
 }
 
+/** The shared WHERE for a subdomain search and its count, so the two can never disagree. */
+function subdomainWhere(f: { q?: string; severity?: string }): { where: string; params: Record<string, string> } {
+  const clauses: string[] = [];
+  const params: Record<string, string> = {};
+  if (f.q && f.q.trim()) {
+    params.q = `%${f.q.trim().toLowerCase()}%`;
+    clauses.push(`(lower(fqdn) LIKE @q OR lower(apex) LIKE @q OR lower(coalesce(apex_owner_org,'')) LIKE @q)`);
+  }
+  if (f.severity) {
+    params.severity = f.severity;
+    clauses.push(`flag_severity = @severity`);
+  }
+  return { where: clauses.length ? `WHERE ${clauses.join(" AND ")}` : "", params };
+}
+
 export interface ChangeFilter {
   since?: string;
   severity?: string;
   module?: string;
   flag?: FlagKind;
   limit?: number;
+  /** Rows to skip — for paging a list newest-first. */
+  offset?: number;
 }
 
 export interface ScanFinish {
@@ -363,9 +380,10 @@ export class DaylightDb {
     }
     const where = clauses.length ? `WHERE ${clauses.join(" AND ")}` : "";
     const limit = Math.max(1, Math.min(f.limit ?? 100, 1000));
+    const offset = Math.max(0, Math.floor(f.offset ?? 0));
     return this.sql
       .prepare(
-        `SELECT * FROM changes ${where} ORDER BY detected_at DESC, id DESC LIMIT ${limit}`,
+        `SELECT * FROM changes ${where} ORDER BY detected_at DESC, id DESC LIMIT ${limit} OFFSET ${offset}`,
       )
       .all(params) as ChangeRow[];
   }
@@ -633,22 +651,24 @@ export class DaylightDb {
       .all() as SubdomainRow[];
   }
 
-  searchSubdomains(f: { q?: string; severity?: string; limit?: number } = {}): SubdomainRow[] {
-    const clauses: string[] = [];
-    const params: Record<string, string> = {};
-    if (f.q && f.q.trim()) {
-      params.q = `%${f.q.trim().toLowerCase()}%`;
-      clauses.push(`(lower(fqdn) LIKE @q OR lower(apex) LIKE @q OR lower(coalesce(apex_owner_org,'')) LIKE @q)`);
-    }
-    if (f.severity) {
-      params.severity = f.severity;
-      clauses.push(`flag_severity = @severity`);
-    }
-    const where = clauses.length ? `WHERE ${clauses.join(" AND ")}` : "";
+  searchSubdomains(
+    f: { q?: string; severity?: string; limit?: number; offset?: number } = {},
+  ): SubdomainRow[] {
+    const { where, params } = subdomainWhere(f);
     const limit = Math.max(1, Math.min(f.limit ?? 200, 1000));
+    const offset = Math.max(0, Math.floor(f.offset ?? 0));
     return this.sql
-      .prepare(`SELECT * FROM subdomains ${where} ORDER BY first_seen DESC, fqdn ASC LIMIT ${limit}`)
+      .prepare(
+        `SELECT * FROM subdomains ${where} ORDER BY first_seen DESC, fqdn ASC LIMIT ${limit} OFFSET ${offset}`,
+      )
       .all(params) as SubdomainRow[];
+  }
+
+  /** How many subdomains match a search — the total behind a paged searchSubdomains(). */
+  countSubdomains(f: { q?: string; severity?: string } = {}): number {
+    const { where, params } = subdomainWhere(f);
+    const row = this.sql.prepare(`SELECT COUNT(*) AS n FROM subdomains ${where}`).get(params) as { n: number };
+    return row.n;
   }
 
   // ---- scorecards (Floodlight / Phase 3) ----------------------------------

@@ -504,3 +504,37 @@ describe("redtape review lifecycle", () => {
     expect(db.publicGaps().find((x) => x.id === id)?.reviewer_note).toBe("curated public note");
   });
 });
+
+describe("paging — offset walks a list without gaps or repeats", () => {
+  it("listChanges pages newest-first and the pages partition the full list", () => {
+    for (let i = 0; i < 7; i++) {
+      db.insertChange({
+        module: "ledger",
+        domain: `d${i}.gov`,
+        detectedAt: `2026-06-0${i + 1}T00:00:00.000Z`,
+        kind: "added",
+        severity: "info",
+      });
+    }
+    const all = db.listChanges({ module: "ledger", limit: 1000 }).map((r) => r.domain);
+    const paged = [0, 3, 6].flatMap((offset) =>
+      db.listChanges({ module: "ledger", limit: 3, offset }).map((r) => r.domain),
+    );
+    expect(paged).toEqual(all);
+    expect(all[0]).toBe("d6.gov");
+    expect(db.listChanges({ module: "ledger", limit: 3, offset: 99 })).toEqual([]);
+  });
+
+  it("countSubdomains matches searchSubdomains under the same filter", () => {
+    const subs = [
+      { fqdn: "staging.a.gov", apex: "a.gov", flagSeverity: "high" },
+      { fqdn: "www.a.gov", apex: "a.gov", flagSeverity: null },
+      { fqdn: "cdn.b.gov", apex: "b.gov", flagSeverity: "notable" },
+    ];
+    subs.forEach((s, i) => db.upsertSubdomain(s, `2026-07-0${i + 1}T00:00:00.000Z`));
+    expect(db.countSubdomains()).toBe(3);
+    expect(db.countSubdomains({ severity: "high" })).toBe(1);
+    expect(db.countSubdomains({ q: "A.GOV" })).toBe(db.searchSubdomains({ q: "A.GOV" }).length);
+    expect(db.searchSubdomains({ limit: 2, offset: 2 }).map((s) => s.fqdn)).toEqual(["staging.a.gov"]);
+  });
+});

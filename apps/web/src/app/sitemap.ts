@@ -52,7 +52,8 @@ export default function sitemap(): MetadataRoute.Sitemap {
   if (f.floodlight) entries.push({ url: absolute("/floodlight"), changeFrequency: "weekly", priority: 0.7 });
   if (f.floodlightScan) entries.push({ url: absolute("/floodlight/scan"), changeFrequency: "monthly", priority: 0.5 });
   if (f.receipts) entries.push({ url: absolute("/receipts"), changeFrequency: "weekly", priority: 0.7 });
-  if (f.redtape) entries.push({ url: absolute("/redtape"), changeFrequency: "weekly", priority: 0.7 });
+  // Redtape is a closed archive: still served, no longer updated.
+  if (f.redtape) entries.push({ url: absolute("/redtape"), changeFrequency: "yearly", priority: 0.3 });
   if (f.foundry) entries.push({ url: absolute("/foundry"), changeFrequency: "weekly", priority: 0.6 });
   if (f.broadside) entries.push({ url: absolute("/broadside"), changeFrequency: "weekly", priority: 0.7 });
 

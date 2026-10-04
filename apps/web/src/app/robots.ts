@@ -7,8 +7,8 @@ export const dynamic = "force-dynamic";
 
 // Daylight's whole thesis is public, machine-readable accountability — so it *welcomes* crawling and
 // citation. We name the major AI crawlers explicitly (a positive allow signal, not the more common
-// block list) so search engines AND AI assistants can index and cite the record. The one exception
-// is /review — the internal, token-gated human-approval queue (also noindex at the page level).
+// block list) so search engines AND AI assistants can index and cite the record. Nothing is
+// disallowed: every route the site serves is public.
 const AI_CRAWLERS = [
   // OpenAI
   "GPTBot",
@@ -32,13 +32,11 @@ const AI_CRAWLERS = [
   "cohere-ai",
 ];
 
-const DISALLOW = ["/review"];
-
 export default function robots(): MetadataRoute.Robots {
   return {
     rules: [
-      { userAgent: "*", allow: "/", disallow: DISALLOW },
-      ...AI_CRAWLERS.map((userAgent) => ({ userAgent, allow: "/", disallow: DISALLOW })),
+      { userAgent: "*", allow: "/" },
+      ...AI_CRAWLERS.map((userAgent) => ({ userAgent, allow: "/" })),
     ],
     sitemap: absolute("/sitemap.xml"),
     host: SITE_URL,

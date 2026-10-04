@@ -101,7 +101,7 @@ export const PAGE_DESCRIPTIONS = {
   receipts:
     "A dated, archived removal ledger for federal .gov pages: what privacy notice, seal, tracker, or form field was present and then quietly vanished.",
   redtape:
-    "Federal .gov collections of personal data with no published Privacy Impact Assessment or SORN found — human-reviewed, with the exact searches shown.",
+    "An archive of human-reviewed entries where no published Privacy Impact Assessment or SORN was found for a federal .gov collection as of the date shown, with the exact searches. No longer updated.",
   foundry:
     "Which build vendors quietly serve many federal agencies at once, and what is staged but not yet launched — a CT-and-registry build graph.",
   broadside:

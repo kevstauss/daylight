@@ -4,6 +4,53 @@ What Daylight does, and what's been added or changed along the way. Everything h
 **observational and built on already-public data** — see [`/methods`](/methods) for every source, the
 bot's contact, and the observational-only scope.
 
+## Redtape is retired; follow any domain by feed — 2026-10-04
+
+**Redtape, the privacy-filing gap-finder, has stopped.** It was the one part of Daylight that used
+an AI model and the one part that needed a human to approve each entry, and that review was not
+being kept up. An unreviewed queue is a stale module, so it is closed rather than left to drift.
+
+- The researcher no longer runs, and the internal review queue is gone. No AI model runs anywhere
+  in Daylight now; [`/methods`](/methods) says so.
+- [`/redtape`](/redtape), its feeds and `/api/v1/gaps` still work. They serve the entries that were
+  already reviewed and published, as a dated archive marked "no longer updated". Those entries are
+  not re-checked, so a filing may have been published since.
+- Each domain page now states the one thing Daylight does observe (whether a privacy notice link was
+  found on the scanned page) and links to a pre-filled Federal Register search, so anyone can check
+  for a filing directly.
+- Redtape no longer appears on [`/status`](/status), since there is no longer a watcher to be late.
+
+Also new:
+
+- **A feed for every domain.** `/domain/{name}/feed.xml` and `/domain/{name}/feed.json` carry every
+  change recorded for that name. The domain page has a "follow (RSS)" link, and feed readers will
+  find it automatically.
+- **Older pages on [`/ledger`](/ledger) and [`/lookout`](/lookout).** Both used to stop at the 200
+  most recent rows; they now page back through the whole record.
+- **Totals on [`/floodlight`](/floodlight):** how many scored pages load a tracker, run session
+  replay, route tracking through their own domain, or have no privacy notice link.
+
+## Easier to read, same record — 2026-10-04
+
+A readability pass over the list pages. Nothing was removed from the record, and every URL, feed
+and API response is unchanged.
+
+- **Dates read like dates.** `2026-07-01T20:55Z` is now `Jul 1, 2026 · 20:55 UTC`. The exact
+  instant is still in the page (hover, and the machine-readable `datetime` attribute).
+- **Long logs are grouped by day.** The homepage activity list, [`/ledger`](/ledger) and the
+  [`/receipts`](/receipts) removal ledger now sit under dated headings with a count per day.
+- **[`/lookout`](/lookout) groups subdomains by the domain they belong to**, flagged names first,
+  with the owner stated once per group instead of on every row. Each subdomain now links to its own
+  page, and the severity filter gained Notable and Info.
+- **A domain page no longer lists each subdomain twice.** The history shows ownership and contact
+  changes; subdomains are listed once, flagged first, each with its own citation link. Long lists
+  open in full with one click.
+- **[`/floodlight`](/floodlight) has a severity filter.** The `?severity=` address already worked;
+  now there is a control for it.
+- **A slimmer masthead.** The domain lookup moved up beside the logo, so every page starts sooner.
+- On [`/receipts`](/receipts), a removed item's content hash is shortened (full value on hover), and
+  on [`/redtape`](/redtape) the search trail for each entry is one click away rather than always open.
+
 ## Redtape re-checks every other week — 2026-10-03
 
 The Redtape researcher — the one that searches the Federal Register and agency privacy pages for a

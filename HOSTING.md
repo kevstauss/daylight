@@ -31,7 +31,6 @@ DAYLIGHT_LEDGER_CRON     = "17 0 * * *"     # daily 00:17 — CISA registry diff
 DAYLIGHT_LOOKOUT_CRON    = "40 1 * * *"     # daily 01:40 — crt.sh subdomain poll (existence-only)
 DAYLIGHT_FLOODLIGHT_CRON = "0 3 * * 1"      # weekly Mon 03:00 — tracker sweep (browser-heavy)
 DAYLIGHT_RECEIPTS_CRON   = "0 4 * * 1,4"    # Mon+Thu 04:00 — snapshot + removal diff + Wayback push
-DAYLIGHT_REDTAPE_CRON    = "0 5 1,15 * *"   # 1st+15th 05:00 — AI gap-finder (idempotent, human-gated)
 ```
 
 You can adjust cadence by editing `fly.toml [env]` (or `fly secrets set` for an override) and
@@ -51,8 +50,8 @@ redeploying — no code change.
   record forever; certstream is a later, optional upgrade.
 - **Screenshots are the one thing that grows** — see §5. Keep them off the SQLite volume (or pruned)
   so the volume stays tiny.
-- **Redtape runs every other week (1st & 15th), human-gated** — a few Anthropic calls per sweep,
-  not a standing cost. See §6.
+- **No AI spend.** Redtape, the one module that called the Anthropic API, was retired on 2026-10-04.
+  See §6.
 
 The one loss-bearing choice: page **snapshots** (Receipts) are irreplaceable — a page state never
 captured is gone. So turn the **Receipts + Floodlight sweeps on first** (they need only cron + the
@@ -66,20 +65,6 @@ Secrets are encrypted and injected at runtime; unlike `[env]` in `fly.toml` they
 Set these once (`-a daylight-watchdog`), then `fly deploy`:
 
 ```bash
-# Redtape AI researcher (Phase 5). Without it, the Redtape cron logs "skipped" and does nothing —
-# safe to leave unset until you want gap-finding. Use YOUR existing Anthropic key.
-fly secrets set ANTHROPIC_API_KEY="sk-ant-..." -a daylight-watchdog
-
-# Optional model override for Redtape drafting. Leave UNSET — the default (claude-sonnet-5) is
-# the right call for this low-volume, legally-sensitive, multi-turn tool-use + strict-JSON task;
-# the cost delta at twice a month is dollars. Only switch to Haiku if you scale to hundreds of domains
-# on a frequent cadence.
-# fly secrets set DAYLIGHT_REDTAPE_MODEL="claude-haiku-4-5-20251001" -a daylight-watchdog
-
-# Gate for the internal /review queue (any long random string). /review 404s until this is set;
-# nothing publishes without a human clicking Publish there.
-fly secrets set DAYLIGHT_REVIEW_TOKEN="$(openssl rand -hex 24)" -a daylight-watchdog
-
 # A REAL public contact for /methods, the dispute links, and responsible disclosure. Bare email or
 # a full URL both work (a bare email is turned into a mailto:). Do set this — the code falls back to
 # a placeholder mailbox and warns loudly in prod otherwise.
@@ -162,18 +147,19 @@ out. The **durable public record is the Wayback URL + content hashes**, not our 
 
 ---
 
-## 6. Redtape (AI gap-finder) — cheap + human-gated
+## 6. Redtape — retired, archive only
 
-- Runs only when `ANTHROPIC_API_KEY` is set (else the cron logs `skipped`).
-- Uses `DAYLIGHT_REDTAPE_MODEL` — set to a **cheap model** (`claude-haiku-4-5-20251001`); Federal
-  Register search doesn't need a large model. A sweep is a handful of calls (only NEW collection
-  evidence is assessed; unchanged evidence is deduped), every other week (1st & 15th).
-- **Nothing it drafts is public.** Assessments land unreviewed. A human opens `/review` (gated by
-  `DAYLIGHT_REVIEW_TOKEN`, cookie-auth, `noindex`), reads the evidence + the exact search trail, and
-  clicks **Publish** / **Hold** / **Reject**. Only Publish makes an item visible on `/redtape`, and
-  the gate is enforced in the DB layer (`publicGaps()`), not just the screen.
-- If a later sweep finds a covering filing now exists, the gap is auto-pulled from public and logged
-  as a **public correction** on `/corrections` — we never un-publish silently.
+Redtape (the AI privacy-filing gap-finder) was retired on 2026-10-04. The scheduler no longer runs
+it and the `/review` queue is gone, so **nothing in production calls the Anthropic API**.
+
+- `FLAG_REDTAPE=1` stays on so `/redtape`, `/redtape/feed.{xml,json}` and `/api/v1/gaps` keep serving
+  the entries that were already human-reviewed and published. They are a dated archive and are not
+  re-checked. `publicGaps()` still gates every read.
+- `ANTHROPIC_API_KEY`, `DAYLIGHT_REDTAPE_MODEL` and `DAYLIGHT_REVIEW_TOKEN` are no longer read by the
+  site. Keep them unset (`fly secrets unset ... -a daylight-watchdog`).
+- The engine is still in `workers/redtape` with its tests. The only remaining caller of the
+  researcher is the manual `pnpm redtape:assess` CLI, which fails without `ANTHROPIC_API_KEY`. With
+  the secret unset in production, it cannot spend anything there.
 
 ---
 
@@ -221,8 +207,7 @@ empty, so even without step 1 you won't get a flood of phantom "added" events.)
 
 1. **Authenticate**: `fly auth login`.
 2. **Create the volume** (once): `fly volumes create daylight_data --region iad --size 1 -a daylight-watchdog`.
-3. **Set secrets** (§3): at minimum `DAYLIGHT_CONTACT`, `DAYLIGHT_REVIEW_TOKEN`, and `DAYLIGHT_WAYBACK=1`.
-   Add `ANTHROPIC_API_KEY` + `DAYLIGHT_REDTAPE_MODEL` when you want Redtape. The Ko-fi support ask is
+3. **Set secrets** (§3): at minimum `DAYLIGHT_CONTACT` and `DAYLIGHT_WAYBACK=1`. The Ko-fi support ask is
    on by default; set `DAYLIGHT_KOFI` (in `fly.toml [env]`) only to change the handle or blank it to hide.
 4. **Review `fly.toml`** cadence + flags (§1, §4). Defaults are sane; edit if you want a different
    schedule or to hide a surface.

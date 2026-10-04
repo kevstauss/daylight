@@ -2,7 +2,17 @@ import Link from "next/link";
 import { describeFinding } from "@daylight/feeds";
 import { changeCount, domainCount, featuredFindings, globalChanges } from "@/lib/data";
 import { flags, type Flags } from "@/lib/flags";
-import { EmptyState, Eyebrow, InternalLink, Panel, SeverityBadge, SourceRef, Timestamp } from "@/components/ui";
+import {
+  DayHeading,
+  EmptyState,
+  Eyebrow,
+  groupByDay,
+  InternalLink,
+  Panel,
+  SeverityBadge,
+  SourceRef,
+  Timestamp,
+} from "@/components/ui";
 import { GlobalSearch } from "@/components/global-search";
 import { ModuleIcon } from "@/components/module-icon";
 import { pageMetadata, PAGE_DESCRIPTIONS } from "@/lib/seo";
@@ -24,7 +34,6 @@ const MODULES = [
   { key: "foundry", href: "/foundry", name: "Foundry", blurb: "Which build vendors quietly serve many agencies at once — and what's staged but not yet launched." },
   { key: "floodlight", href: "/floodlight", name: "Floodlight", blurb: "Is this .gov tracking you? Trackers, session replay, and tracking disguised as the site's own traffic." },
   { key: "receipts", href: "/receipts", name: "Receipts", blurb: "What quietly disappeared — a dated, archived removal ledger." },
-  { key: "redtape", href: "/redtape", name: "Redtape", blurb: "Sites collecting personal data with no published privacy filing." },
   { key: "broadside", href: "/broadside", name: "Broadside", blurb: "What the government pays to advertise — new ads, spend by category, and where a tracker meets an ad buy." },
 ] as const;
 
@@ -209,27 +218,37 @@ export default function Home() {
             hint="Once the daily passes run, every ownership or contact change lands here — timestamped and linked to its public source."
           />
         ) : (
-          <Panel className="divide-y divide-edge">
-            {recent.map((c) => (
-              <div key={c.id} className="flex items-start gap-3 px-4 py-3">
-                <SeverityBadge severity={c.severity} />
-                <div className="min-w-0 flex-1">
-                  <p className="text-sm leading-snug text-ink">
-                    {c.reason ?? `${c.field ?? "record"} ${c.kind} on ${c.domain}`}
-                  </p>
-                  <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-0.5">
-                    {f.registry ? (
-                      <InternalLink href={`/domain/${encodeURIComponent(c.domain)}`}>
-                        <span className="font-mono text-xs">{c.domain}</span>
-                      </InternalLink>
-                    ) : (
-                      <span className="font-mono text-xs text-muted">{c.domain}</span>
-                    )}
-                    <Timestamp iso={c.detected_at} />
-                    <SourceRef href={c.source_url} />
-                  </div>
-                </div>
-              </div>
+          <Panel>
+            {groupByDay(recent, (c) => c.detected_at).map((g) => (
+              <section key={g.day}>
+                <DayHeading day={g.day} count={g.rows.length} />
+                <ul className="divide-y divide-edge border-b border-edge last:border-b-0">
+                  {g.rows.map((c) => (
+                    <li key={c.id} className="flex items-start gap-3 px-4 py-3">
+                      <SeverityBadge severity={c.severity} />
+                      <div className="min-w-0 flex-1">
+                        <Link
+                          href={`/change/${c.id}`}
+                          className="text-sm leading-snug text-ink underline decoration-transparent underline-offset-2 hover:decoration-alarm"
+                        >
+                          {c.reason ?? `${c.field ?? "record"} ${c.kind} on ${c.domain}`}
+                        </Link>
+                        <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-0.5">
+                          {f.registry ? (
+                            <InternalLink href={`/domain/${encodeURIComponent(c.domain)}`}>
+                              <span className="font-mono text-xs">{c.domain}</span>
+                            </InternalLink>
+                          ) : (
+                            <span className="font-mono text-xs text-muted">{c.domain}</span>
+                          )}
+                          <Timestamp iso={c.detected_at} part="time" />
+                          <SourceRef href={c.source_url} />
+                        </div>
+                      </div>
+                    </li>
+                  ))}
+                </ul>
+              </section>
             ))}
           </Panel>
         )}

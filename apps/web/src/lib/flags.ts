@@ -16,7 +16,7 @@ export interface Flags {
   floodlightScan: boolean;
   /** Phase 4 — /receipts removal ledger + snapshot history. */
   receipts: boolean;
-  /** Phase 5 — /redtape human-reviewed PIA/SORN gap list. */
+  /** Phase 5 — /redtape: the closed archive of human-reviewed PIA/SORN gaps (no longer updated). */
   redtape: boolean;
   /** Phase 6 — /foundry vendor build-graph (CT×registry join). */
   foundry: boolean;

@@ -11,7 +11,7 @@ export interface NavItem {
 }
 
 /**
- * `items` are the primary modules (Ledger…Redtape); `meta` are the secondary pages
+ * `items` are the primary modules (Ledger…Receipts); `meta` are the secondary pages
  * (Watchlist, Methods, Status). The two groups are visually separated so the five
  * modules read as the product and the meta pages as supporting context.
  */

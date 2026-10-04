@@ -1,9 +1,9 @@
 import { notFound } from "next/navigation";
 import Link from "next/link";
 import type { ScorecardRow } from "@/lib/data";
-import { floodlightScorecards, scorecardCount } from "@/lib/data";
+import { floodlightScorecards, floodlightTotals, scorecardCount, type FloodlightTotals } from "@/lib/data";
 import { flags } from "@/lib/flags";
-import { EmptyState, Panel, SeverityBadge, Timestamp } from "@/components/ui";
+import { EmptyState, FilterChip, Panel, SeverityBadge, Timestamp } from "@/components/ui";
 import { ModuleIcon } from "@/components/module-icon";
 import { pageMetadata, PAGE_DESCRIPTIONS } from "@/lib/seo";
 import { JsonLd } from "@/components/json-ld";
@@ -76,6 +76,7 @@ export default async function FloodlightPage({
 
   const rows = safe(() => floodlightScorecards({ severity, limit: 100 }), []);
   const total = safe(() => scorecardCount(), 0);
+  const totals = safe<FloodlightTotals | null>(() => floodlightTotals(), null);
 
   return (
     <div className="space-y-6">
@@ -98,7 +99,25 @@ export default async function FloodlightPage({
         ) : null}
       </div>
 
-      {rows.length === 0 ? (
+      {totals && totals.pages > 0 ? (
+        <dl className="grid grid-cols-2 gap-px overflow-hidden rounded-sm border border-edge bg-edge sm:grid-cols-4">
+          <Total n={totals.withTrackers} of={totals.pages} label="load at least one tracker" />
+          <Total n={totals.sessionReplay} of={totals.pages} label="run session replay" />
+          <Total n={totals.proxied} of={totals.pages} label="route tracking through their own domain" />
+          <Total n={totals.noPrivacyNotice} of={totals.pages} label="have no privacy notice link found" />
+        </dl>
+      ) : null}
+
+      <div className="flex flex-wrap items-center gap-1.5">
+        <FilterChip href="/floodlight" active={!severity}>All</FilterChip>
+        <FilterChip href="/floodlight?severity=high" active={severity === "high"}>High</FilterChip>
+        <FilterChip href="/floodlight?severity=notable" active={severity === "notable"}>Notable</FilterChip>
+        <FilterChip href="/floodlight?severity=info" active={severity === "info"}>Info</FilterChip>
+      </div>
+
+      {rows.length === 0 && severity ? (
+        <EmptyState title="No scorecards at this severity." />
+      ) : rows.length === 0 ? (
         <EmptyState
           title="No scorecards yet."
           hint="The analysis engine is live and fixture-tested; the live page-capture scanner is pending a scheduler/host decision. Once a URL is scanned, its scorecard appears here."
@@ -168,6 +187,19 @@ export default async function FloodlightPage({
           Tracker-change feed (RSS) →
         </Link>
       </p>
+    </div>
+  );
+}
+
+/** One observed count out of every scored page — a plain tally, never a grade. */
+function Total({ n, of, label }: { n: number; of: number; label: string }) {
+  return (
+    <div className="flex flex-col-reverse justify-end bg-panel px-4 py-3">
+      <dt className="mt-0.5 text-xs leading-snug text-muted">{label}</dt>
+      <dd className="font-mono text-lg font-semibold tabular-nums text-ink">
+        {n.toLocaleString()}
+        <span className="ml-1.5 text-xs font-normal text-faint">of {of.toLocaleString()} pages</span>
+      </dd>
     </div>
   );
 }

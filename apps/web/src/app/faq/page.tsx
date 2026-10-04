@@ -41,8 +41,8 @@ const FAQS: Faq[] = [
   },
   {
     q: "What is a PIA, and what is a SORN?",
-    a: "A Privacy Impact Assessment (PIA) is a public document a federal agency is generally expected to publish when an information system collects personal data, describing what it collects and how it is protected. A System of Records Notice (SORN) is a notice published in the Federal Register when the government maintains a 'system of records' that can be retrieved by a personal identifier. Daylight searches the public record for these filings and shows the exact searches it ran, reporting only what was found or not found as of a given date — never a legal conclusion.",
-    related: [{ label: "Redtape", href: "/redtape" }],
+    a: "A Privacy Impact Assessment (PIA) is a public document a federal agency is generally expected to publish when an information system collects personal data, describing what it collects and how it is protected. A System of Records Notice (SORN) is a notice published in the Federal Register when the government maintains a 'system of records' that can be retrieved by a personal identifier. Daylight no longer checks for these filings itself. Each domain page links to a Federal Register search so you can look, and an archive of earlier human-reviewed findings is kept with the exact searches that were run — reporting only what was or was not found as of a given date, never a legal conclusion.",
+    related: [{ label: "Filing gaps (archive)", href: "/redtape" }],
   },
   {
     q: "What is a Certificate Transparency log?",

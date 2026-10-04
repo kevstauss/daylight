@@ -17,7 +17,9 @@ import { watchlist } from "@/lib/watchlist";
 import {
   EmptyState,
   Eyebrow,
-  fmtInstant,
+  fmtStamp,
+  FoldList,
+  shortFlagReason,
   InternalLink,
   Panel,
   SeverityBadge,
@@ -33,6 +35,8 @@ import { breadcrumbLd, datasetLd } from "@/lib/structured-data";
 export const dynamic = "force-dynamic";
 
 const CISA_SOURCE = "https://github.com/cisagov/dotgov-data/blob/main/current-federal.csv";
+const federalRegisterSearch = (term: string): string =>
+  `https://www.federalregister.gov/documents/search?conditions%5Bterm%5D=${encodeURIComponent(term)}`;
 const crtsh = (q: string): string => `https://crt.sh/?q=${encodeURIComponent(q)}`;
 
 export async function generateMetadata({
@@ -70,6 +74,7 @@ export async function generateMetadata({
     ogTitle: `${domain} · ${SITE_NAME}`,
     description,
     path: `/domain/${domain}`,
+    feeds: { rss: `/domain/${domain}/feed.xml`, json: `/domain/${domain}/feed.json` },
     ogImage: false, // per-domain card comes from domain/[name]/opengraph-image.tsx
   });
 }
@@ -119,9 +124,30 @@ export default async function DomainPage({ params }: { params: Promise<{ name: s
   const counterpart = comparatorFor(domain);
   const flaggedSubs = subdomains.filter((s) => s.flag_severity === "high" || s.flag_severity === "notable").length;
   const sc = comp?.scorecards[0] ?? null;
-  const gap = comp?.gaps[0] ?? null;
 
   const lastObserved = history.at(-1)?.detected_at ?? row.last_seen;
+
+  // Each subdomain Lookout records is also a change row ("new subdomain x — …"). Listing those in
+  // the history as well as in the subdomain section below shows every name twice, and buries the
+  // ownership changes. When the subdomain section is on the page, the history carries one summary
+  // row for them and each subdomain row carries its own cite link instead.
+  const subdomainChangeId = new Map<string, number>();
+  for (const c of history) {
+    const fqdn = c.module === "lookout" ? /^new subdomain (\S+)/.exec(c.reason ?? "")?.[1] : undefined;
+    if (fqdn) subdomainChangeId.set(fqdn, c.id);
+  }
+  const listedFqdns = new Set(subdomains.map((s) => s.fqdn));
+  const isListedSubdomainChange = (c: { id: number; module: string; reason: string | null }): boolean => {
+    const fqdn = c.module === "lookout" ? /^new subdomain (\S+)/.exec(c.reason ?? "")?.[1] : undefined;
+    return !!fqdn && listedFqdns.has(fqdn);
+  };
+  const timeline = history.filter((c) => !isListedSubdomainChange(c)).reverse();
+  const foldedSubdomainChanges = history.length - timeline.length;
+  const sevRank = (s: string | null): number => (s === "high" ? 0 : s === "notable" ? 1 : 2);
+  const subdomainsByFlag = subdomains
+    .map((s, i) => ({ s, i }))
+    .sort((a, b) => sevRank(a.s.flag_severity) - sevRank(b.s.flag_severity) || a.i - b.i)
+    .map((x) => x.s);
 
   return (
     <div className="space-y-6">
@@ -181,22 +207,19 @@ export default async function DomainPage({ params }: { params: Promise<{ name: s
             alarm={!!(sc && (sc.session_replay || sc.first_party_proxied))}
           />
         ) : null}
-        {f.redtape ? (
+        {f.floodlight && sc ? (
           <AnswerChip
             href="#filings"
-            label="filing"
-            value={
-              gap
-                ? gap.gap_assessment === "no_filing"
-                  ? "no PIA/SORN"
-                  : gap.gap_assessment === "incomplete_filing"
-                    ? "incomplete"
-                    : "on file"
-                : "—"
-            }
-            alarm={gap?.gap_assessment === "no_filing"}
+            label="privacy notice"
+            value={sc.privacy_notice_url ? "link found" : "none found"}
           />
         ) : null}
+        <a
+          href={`/domain/${encodeURIComponent(row.domain)}/feed.xml`}
+          className="inline-flex min-h-6 items-center rounded-sm border border-edge px-2 py-1 font-mono text-muted hover:border-ink hover:text-ink"
+        >
+          follow (RSS)
+        </a>
       </div>
 
       {counterpart ? (
@@ -256,11 +279,22 @@ export default async function DomainPage({ params }: { params: Promise<{ name: s
           />
         ) : (
           <Panel>
-            <ul className="divide-y divide-edge">
-              {history
-                .slice()
-                .reverse()
-                .map((c) => (
+            {foldedSubdomainChanges > 0 ? (
+              <p className="border-b border-edge px-4 py-2.5 text-sm text-muted">
+                {foldedSubdomainChanges} of these changes {foldedSubdomainChanges === 1 ? "is a subdomain" : "are subdomains"}{" "}
+                first recorded in Certificate Transparency logs
+                {flaggedSubs ? ` (${flaggedSubs} flagged)` : ""} —{" "}
+                <a href="#subdomains" className="link">
+                  listed under subdomains
+                </a>
+                , each with its own citation.
+              </p>
+            ) : null}
+            {timeline.length === 0 ? (
+              <p className="px-4 py-3 text-sm text-muted">No ownership or contact changes recorded.</p>
+            ) : (
+              <FoldList items={timeline} initial={10} noun="change">
+                {(c) => (
                   <li key={c.id} className="flex items-start gap-3 px-4 py-3">
                     <SeverityBadge severity={c.severity} />
                     <div className="min-w-0 flex-1">
@@ -268,17 +302,13 @@ export default async function DomainPage({ params }: { params: Promise<{ name: s
                       <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-0.5">
                         <Timestamp iso={c.detected_at} />
                         <SourceRef href={c.source_url} />
-                        <Link
-                          href={`/change/${c.id}`}
-                          className="font-mono text-xs text-faint underline decoration-edgeStrong underline-offset-2 hover:text-ink"
-                        >
-                          cite →
-                        </Link>
+                        <CiteLink id={c.id} />
                       </div>
                     </div>
                   </li>
-                ))}
-            </ul>
+                )}
+              </FoldList>
+            )}
           </Panel>
         )}
       </section>
@@ -287,7 +317,10 @@ export default async function DomainPage({ params }: { params: Promise<{ name: s
         <section id="subdomains" className="scroll-mt-4 space-y-3">
           <div className="flex items-baseline justify-between">
             <Eyebrow>lookout · subdomains (from Certificate Transparency logs)</Eyebrow>
-            <span className="font-mono text-xs text-faint">{subdomains.length}</span>
+            <span className="font-mono text-xs text-faint">
+              {subdomains.length}
+              {flaggedSubs ? ` · ${flaggedSubs} flagged` : ""}
+            </span>
           </div>
           {subdomains.length === 0 ? (
             <EmptyState
@@ -296,25 +329,32 @@ export default async function DomainPage({ params }: { params: Promise<{ name: s
             />
           ) : (
             <Panel>
-              <ul className="divide-y divide-edge">
-                {subdomains.map((s: SubdomainRow) => (
-                  <li key={s.fqdn} className="flex items-start gap-3 px-4 py-2.5">
-                    <SeverityBadge severity={s.flag_severity ?? "info"} />
-                    <div className="flex min-w-0 flex-1 flex-col gap-y-1 sm:flex-row sm:items-start sm:justify-between sm:gap-3">
-                      <div className="min-w-0">
-                        <Link
-                          href={`/domain/${encodeURIComponent(s.fqdn)}`}
-                          className="break-all font-mono text-sm text-ink underline decoration-transparent underline-offset-2 hover:decoration-alarm"
-                        >
-                          {s.fqdn}
-                        </Link>
-                        {s.flag_reason ? <p className="mt-0.5 break-words text-xs text-muted">{s.flag_reason}</p> : null}
+              <FoldList items={subdomainsByFlag} initial={Math.max(12, flaggedSubs)} noun="subdomain">
+                {(s: SubdomainRow) => {
+                  const why = shortFlagReason(s.flag_reason, domain);
+                  const citeId = subdomainChangeId.get(s.fqdn);
+                  return (
+                    <li key={s.fqdn} className="flex items-start gap-3 px-4 py-2">
+                      <SeverityBadge severity={s.flag_severity ?? "info"} />
+                      <div className="flex min-w-0 flex-1 flex-col gap-x-3 gap-y-0.5 sm:flex-row sm:items-baseline sm:justify-between">
+                        <div className="min-w-0">
+                          <Link
+                            href={`/domain/${encodeURIComponent(s.fqdn)}`}
+                            className="break-all font-mono text-sm text-ink underline decoration-transparent underline-offset-2 hover:decoration-alarm"
+                          >
+                            {s.fqdn}
+                          </Link>
+                          {why ? <span className="ml-2 text-xs text-muted">{why}</span> : null}
+                        </div>
+                        <span className="flex flex-wrap items-baseline gap-x-3 sm:shrink-0 sm:flex-nowrap">
+                          <Timestamp iso={s.first_seen} prefix="first seen" />
+                          {citeId ? <CiteLink id={citeId} /> : null}
+                        </span>
                       </div>
-                      <Timestamp iso={s.first_seen} />
-                    </div>
-                  </li>
-                ))}
-              </ul>
+                    </li>
+                  );
+                }}
+              </FoldList>
             </Panel>
           )}
           <p className="text-xs text-faint">
@@ -390,37 +430,73 @@ export default async function DomainPage({ params }: { params: Promise<{ name: s
         </section>
       ) : null}
 
-      {f.redtape ? (
-        <section id="filings" className="scroll-mt-4 space-y-3">
-          <Eyebrow>redtape · privacy filings</Eyebrow>
-          {comp && comp.gaps.length > 0 ? (
-            <Panel>
-              <ul className="divide-y divide-edge">
-                {comp.gaps.map((g) => (
-                  <li key={g.id} className="px-4 py-2.5">
-                    <p className="text-sm text-ink">
-                      {g.gap_assessment === "no_filing"
-                        ? "No published PIA/SORN found"
-                        : g.gap_assessment === "incomplete_filing"
-                          ? "Filing appears incomplete"
-                          : "Filing found"}{" "}
-                      <span className="text-faint">as of {g.created_at.slice(0, 10)}</span>
-                    </p>
-                    {g.fact_vs_inference_notes ? (
-                      <p className="mt-0.5 text-xs text-muted">{g.fact_vs_inference_notes}</p>
-                    ) : null}
-                    <Link href="/redtape" className="text-xs link">
-                      evidence + search trail →
-                    </Link>
-                  </li>
-                ))}
-              </ul>
-            </Panel>
-          ) : (
-            <EmptyState title="No reviewed privacy-filing gaps for this domain." />
-          )}
-        </section>
-      ) : null}
+      <section id="filings" className="scroll-mt-4 space-y-3">
+        <Eyebrow>privacy notice &amp; filings</Eyebrow>
+        <Panel className="space-y-3 px-4 py-4">
+          {f.floodlight ? (
+            <p className="text-sm text-ink">
+              {sc
+                ? sc.privacy_notice_url
+                  ? "A privacy notice link was found on the scanned page."
+                  : "No privacy notice link was found on the scanned page."
+                : "This site's page has not been scanned for a privacy notice."}
+              {sc ? (
+                <span className="text-faint">
+                  {" "}
+                  As of <Timestamp iso={sc.scanned_at} />.
+                </span>
+              ) : null}
+            </p>
+          ) : null}
+          <p className="max-w-measure text-sm leading-relaxed text-muted">
+            Daylight does not check whether a Privacy Impact Assessment (PIA) or System of Records
+            Notice (SORN) covers this site. You can search the public record yourself:
+          </p>
+          <ul className="space-y-1 text-sm">
+            <li>
+              <SourceLink href={federalRegisterSearch(`"${row.domain}"`)}>
+                Federal Register documents naming {row.domain} →
+              </SourceLink>
+            </li>
+            {row.org ? (
+              <li>
+                <SourceLink href={federalRegisterSearch(`"system of records" "${row.org}"`)}>
+                  System of Records Notices from {row.org} →
+                </SourceLink>
+              </li>
+            ) : null}
+          </ul>
+          <p className="text-xs leading-relaxed text-faint">
+            SORNs are published in the Federal Register. PIAs usually are not; agencies post them on
+            their own privacy pages.
+          </p>
+        </Panel>
+        {f.redtape && comp && comp.gaps.length > 0 ? (
+          <Panel>
+            <p className="border-b border-edge px-4 py-2.5 text-xs text-muted">
+              Archived finding. Daylight stopped checking for filings in October 2026, and this
+              entry is not re-checked.
+            </p>
+            <ul className="divide-y divide-edge">
+              {comp.gaps.map((g) => (
+                <li key={g.id} className="px-4 py-2.5">
+                  <p className="text-sm text-ink">
+                    {g.gap_assessment === "no_filing"
+                      ? "No published PIA/SORN found"
+                      : g.gap_assessment === "incomplete_filing"
+                        ? "Filing appears incomplete"
+                        : "Filing found"}{" "}
+                    <span className="text-faint">as of {g.created_at.slice(0, 10)}</span>
+                  </p>
+                  <Link href="/redtape" className="link text-xs">
+                    evidence + search trail →
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </Panel>
+        ) : null}
+      </section>
     </div>
   );
 }
@@ -479,8 +555,8 @@ function SubdomainView({ sub }: { sub: SubdomainRow }) {
           <Field label="Apex" value={sub.apex} mono />
           <Field label="Apex owner" value={sub.apex_owner_org} />
           <Field label="Labels" value={labels.length ? labels.join(", ") : null} mono />
-          <Field label="First seen (UTC)" value={fmtInstant(sub.first_seen)} mono />
-          <Field label="Last seen (UTC)" value={fmtInstant(sub.last_seen)} mono />
+          <Field label="First seen" value={fmtStamp(sub.first_seen)} mono />
+          <Field label="Last seen" value={fmtStamp(sub.last_seen)} mono />
         </dl>
         <p className="mt-4 border-t border-edge pt-3 text-xs text-faint">
           Source: <SourceLink href={crtsh(sub.fqdn)}>crt.sh · {sub.fqdn}</SourceLink>
@@ -545,12 +621,23 @@ function FirstSeenField({
   fallbackIso: string;
 }) {
   if (provenance.kind === "registered") {
-    return <Field label="First appeared" value={fmtInstant(provenance.date)} mono hint="in the public .gov registry" />;
+    return <Field label="First appeared" value={fmtStamp(provenance.date)} mono hint="in the public .gov registry" />;
   }
   if (provenance.kind === "longstanding") {
     return <Field label="First seen" value="Longstanding" hint="on the public .gov record since it began · Feb 2019" />;
   }
-  return <Field label="On our record since" value={fmtInstant(fallbackIso)} mono />;
+  return <Field label="On our record since" value={fmtStamp(fallbackIso)} mono />;
+}
+
+function CiteLink({ id }: { id: number }) {
+  return (
+    <Link
+      href={`/change/${id}`}
+      className="font-mono text-xs text-faint underline decoration-edgeStrong underline-offset-2 hover:text-ink"
+    >
+      cite →
+    </Link>
+  );
 }
 
 function AnswerChip({
