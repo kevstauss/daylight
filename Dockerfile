@@ -28,4 +28,8 @@ ENV PORT=3000
 # Daily Ledger pass, run in-process by the web server (00:17 UTC by default).
 ENV DAYLIGHT_LEDGER_CRON="17 0 * * *"
 EXPOSE 3000
-CMD ["pnpm", "--filter", "@daylight/web", "start"]
+# Start Next directly rather than through `pnpm --filter … start`: same process and same cwd
+# (apps/web, which Receipts' raw dir and the OG font loader resolve from), minus the ~94MB
+# resident pnpm wrapper. That headroom is what lets the machine run at 1.5GB (fly.toml).
+WORKDIR /app/apps/web
+CMD ["node", "/app/node_modules/next/dist/bin/next", "start"]

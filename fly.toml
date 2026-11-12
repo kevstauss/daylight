@@ -86,11 +86,14 @@ swap_size_mb = 512
   # DAYLIGHT_ANALYTICS_EXCLUDE_UA = "somebot, anotherbot"
 
 [[vm]]
-  # shared-cpu-2x / 2GB: the Next.js read-path + in-process crons + headless Chromium capture.
+  # shared-cpu-2x / 1.5GB: the Next.js read-path + in-process crons + headless Chromium capture.
   # A fractional CPU (shared-cpu-1x) makes big-site captures drag and time out; 2 vCPUs let them
   # complete. (Scale down to shared-cpu-1x if live capture is ever disabled.)
+  # Memory was 2GB until 2026-11-12. Fly metrics showed ~1.0GB used steady and one 1.39GB peak
+  # in 10 days with swap untouched, so 1.5GB (+512MB swap above) covers it for ~$2.50/mo less.
+  # If /status shows sweeps timing out or swap staying in use, go back to "2gb".
   size = "shared-cpu-2x"
-  memory = "2gb"
+  memory = "1536mb"
 
 [[mounts]]
   source = "daylight_data"
