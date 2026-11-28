@@ -13,10 +13,10 @@
 # isExcludedClientIp in packages/core/src/analytics.ts).
 #
 # Usage:
-#   scripts/analytics-exclude-ip.sh 24.211.83.126                 # add one
-#   scripts/analytics-exclude-ip.sh 24.211.83.126 2600:1700:abc:  # add several / a prefix
+#   scripts/analytics-exclude-ip.sh 203.0.113.7                 # add one
+#   scripts/analytics-exclude-ip.sh 203.0.113.7 2600:1700:abc:  # add several / a prefix
 #   scripts/analytics-exclude-ip.sh --me                          # add THIS machine's public v4+v6
-#   scripts/analytics-exclude-ip.sh --dry-run 24.211.83.126       # preview, don't set
+#   scripts/analytics-exclude-ip.sh --dry-run 203.0.113.7       # preview, don't set
 #
 # `fly secrets set` rolls the machine to apply — a brief restart. Workers are idempotent, so an
 # interrupted cron re-runs cleanly.
