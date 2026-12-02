@@ -41,4 +41,7 @@ export {
   isExcludedClientIp,
   isExcludedUserAgent,
   DEFAULT_BOT_UA_SIGNATURES,
+  CONSUMPTION_PATHS,
+  VIEW_BEACON_MAX_BYTES,
+  parseViewBeacon,
 } from "./analytics.js";

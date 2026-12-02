@@ -2,6 +2,7 @@
 // the one-time wipe for a low-traffic launch whose counts got inflated by the operator's own
 // testing. Destructive, so it no-ops (prints the current total + how to confirm) unless run with
 // --yes. Targets DAYLIGHT_DB_PATH, so in prod: `fly ssh console -C "pnpm analytics:reset --yes"`.
+// With --page-views it deletes only page-view rows and keeps feed/API pull counts.
 
 import { existsSync } from "node:fs";
 import { dirname, resolve } from "node:path";
@@ -26,6 +27,7 @@ function findDbPath(): string {
 
 function main(): void {
   const confirmed = process.argv.includes("--yes") || process.argv.includes("-y");
+  const pageViewsOnly = process.argv.includes("--page-views");
   const path = findDbPath();
   const db = createDb(path);
   try {
@@ -34,11 +36,12 @@ function main(): void {
       // eslint-disable-next-line no-console
       console.log(
         `[analytics] ${total} recorded hit(s) in ${path}\n` +
-          `[analytics] dry run — nothing deleted. Re-run with --yes to wipe them all.`,
+          `[analytics] dry run — nothing deleted. Re-run with --yes to delete ` + // not-copy: operator CLI log
+          (pageViewsOnly ? `the page-view rows (feed/API counts are kept).` : `them all.`), // not-copy: operator CLI log
       );
       return;
     }
-    const removed = db.resetAnalytics();
+    const removed = pageViewsOnly ? db.pruneAnalyticsPageViews() : db.resetAnalytics();
     // eslint-disable-next-line no-console
     console.log(`[analytics] reset — deleted ${removed} row(s) (${total} hit(s)) from ${path}`);
   } finally {

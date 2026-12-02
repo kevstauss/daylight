@@ -6,6 +6,8 @@ import {
   isExcludedClientIp,
   isExcludedUserAgent,
   normalizePath,
+  parseViewBeacon,
+  VIEW_BEACON_MAX_BYTES,
 } from "./analytics.js";
 
 describe("normalizePath", () => {
@@ -224,5 +226,37 @@ describe("isExcludedUserAgent", () => {
     expect(isExcludedUserAgent("MyScript/1.0", "curl/, myscript")).toBe(true);
     // A normal browser is untouched by the extras.
     expect(isExcludedUserAgent(CHROME, "curl/, myscript")).toBe(false);
+  });
+});
+
+describe("parseViewBeacon", () => {
+  const beacon = (b: unknown) => parseViewBeacon(JSON.stringify(b), "daylight.watch");
+
+  it("classifies a page view into the same bounded bucket as classifyHit", () => {
+    expect(beacon({ p: "/change/abc123", r: "" })).toEqual({ path: "/change/:id", refKind: "direct", refHost: "" });
+    expect(beacon({ p: "/domain/irs.gov", r: "https://www.epa.gov/privacy" })).toEqual({
+      path: "/domain/:name",
+      refKind: "gov",
+      refHost: "epa.gov",
+    });
+    expect(beacon({ p: "/", r: "https://daylight.watch/ledger" })).toEqual({ path: "/", refKind: "direct", refHost: "" });
+    expect(beacon({ p: "/lookout" })).toEqual({ path: "/lookout", refKind: "direct", refHost: "" });
+  });
+
+  it("never records feed/api buckets (middleware counts those) or excluded paths", () => {
+    expect(beacon({ p: "/feed.xml", r: "" })).toBeNull();
+    expect(beacon({ p: "/api/v1/changes", r: "" })).toBeNull();
+    expect(beacon({ p: "/status", r: "" })).toBeNull();
+    expect(beacon({ p: "/hit", r: "" })).toBeNull();
+  });
+
+  it("rejects malformed, oversized, or wrongly-shaped bodies", () => {
+    expect(parseViewBeacon("", "daylight.watch")).toBeNull();
+    expect(parseViewBeacon("not json", "daylight.watch")).toBeNull();
+    expect(parseViewBeacon("null", "daylight.watch")).toBeNull();
+    expect(beacon({ p: "lookout" })).toBeNull(); // not a path
+    expect(beacon({ p: 42 })).toBeNull();
+    expect(beacon({ p: "/lookout", r: 7 })).toBeNull();
+    expect(parseViewBeacon(JSON.stringify({ p: "/" + "a".repeat(VIEW_BEACON_MAX_BYTES) }), "daylight.watch")).toBeNull();
   });
 });

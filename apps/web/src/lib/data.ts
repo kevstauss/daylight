@@ -17,6 +17,7 @@ import {
 import { changeToEntry, describeFinding, type FeedEntry } from "@daylight/feeds";
 import { runFoundry, type FoundryReport } from "@daylight/foundry";
 import type { FlagKind } from "@daylight/core";
+import { CONSUMPTION_PATHS } from "@daylight/core";
 
 export type { ChangeRow, CorrectionRow, CoverageRow, DomainRow, GapRow, ScanRow, ScorecardRow, SnapshotRow, SubdomainRow } from "@daylight/db";
 export type { FlagKind } from "@daylight/core";
@@ -368,7 +369,11 @@ export function publicGaps(limit = 100): GapRow[] {
 // ---- Analytics (first-party, aggregate-only) — powers /privacy ------------
 
 export interface AnalyticsSummary {
+  /** Earliest recorded row of any kind (feed/API pulls have the longest history). */
   firstDay: string | null;
+  /** Earliest recorded page view. Page views restarted on 2026-12-02 when counting moved to the
+   *  in-page beacon, so this is later than firstDay. */
+  firstPageViewDay: string | null;
   /** Human page views, all-time (excludes the /feed + /api consumption buckets). */
   totalVisits: number;
   govVisits: number;
@@ -383,8 +388,6 @@ export interface AnalyticsSummary {
 
 // All-time sentinel: every YYYY-MM-DD is >= this, so `day >= sinceDay` matches every row.
 const ALL_TIME = "0000-00-00";
-// Paths that are programmatic consumption, not human page views (see normalizePath in core).
-const CONSUMPTION_PATHS = new Set(["/feed", "/api"]);
 
 /** Assemble the /privacy dashboard over all recorded history. Every field is an aggregate; the
  *  underlying analytics_hits table holds no per-visitor data (no IP/UA/cookie column exists). */
@@ -397,6 +400,7 @@ export function analyticsSummary(): AnalyticsSummary {
 
   return {
     firstDay: db.analyticsFirstDay(),
+    firstPageViewDay: db.analyticsFirstPageViewDay(),
     totalVisits: pageViews.reduce((n, p) => n + p.count, 0),
     govVisits: refKinds.find((r) => r.kind === "gov")?.count ?? 0,
     feedPulls: byPath.get("/feed") ?? 0,

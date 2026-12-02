@@ -10,6 +10,10 @@ export const metadata = pageMetadata({
 });
 export const dynamic = "force-dynamic";
 
+// The day page views started coming from the in-page beacon. Earlier page-view rows were deleted
+// (mostly headless-browser crawlers); see CHANGELOG 2026-12-02.
+const PAGE_VIEW_CUTOVER = "2026-12-02";
+
 // The pledge — each is checked against the code, not aspirational.
 const PLEDGE: { lead: string; body: string }[] = [
   {
@@ -18,7 +22,11 @@ const PLEDGE: { lead: string; body: string }[] = [
   },
   {
     lead: "No third parties.",
-    body: "No Google Analytics, no Meta pixel, no external fonts or CDNs phoning home. The page's own Content-Security-Policy (connect-src 'self') forbids it from talking to anyone but this server — the disguised-first-party trick Floodlight flags on .gov pages, switched off here.",
+    body: "No Google Analytics, no Meta pixel, no external fonts or CDNs. The page's own Content-Security-Policy (connect-src 'self') blocks it from sending requests anywhere but this server.",
+  },
+  {
+    lead: "A page view counts only after you use the page.",
+    body: "Once you move the pointer, tap, scroll or press a key, the page sends this server one small request: the page's path and the address you arrived from. The server adds 1 to that day's count for the route and the kind of referrer (plus the referring domain, if it's a .gov). Nothing else from the request is kept. Most crawlers load pages without any of that input, so they aren't counted. Neither is someone who opens a page and never touches it.",
   },
   {
     lead: "No IP addresses or user-agents.",
@@ -26,15 +34,15 @@ const PLEDGE: { lead: string; body: string }[] = [
   },
   {
     lead: "No fingerprint, no cross-site id.",
-    body: "Nothing here can follow you to another site — or even recognize you between two visits to this one.",
+    body: "Nothing on this site can follow you to another site or link two of your visits.",
   },
   {
     lead: "Do Not Track is honored.",
-    body: "If your browser sends the DNT signal, this page records nothing at all — not even the aggregate count.",
+    body: "If your browser sends the DNT signal, the page sends no counting request and the server records nothing, not even the aggregate count.",
   },
 ];
 
-// Daylight measured against the same checks Floodlight runs on federal pages. Static + structural,
+// Daylight measured against the same checks Floodlight runs on .gov pages. Static + structural,
 // not a live scan — each line is verifiable in devtools or the response's CSP header.
 const SELF_SCORECARD: { label: string; value: string }[] = [
   { label: "Third-party trackers", value: "0" },
@@ -55,6 +63,7 @@ const REF_KINDS: { key: string; label: string }[] = [
 
 const EMPTY: AnalyticsSummary = {
   firstDay: null,
+  firstPageViewDay: null,
   totalVisits: 0,
   govVisits: 0,
   feedPulls: 0,
@@ -76,7 +85,7 @@ export default function PrivacyPage() {
         <p className="mt-1 max-w-2xl text-sm text-muted">
           Daylight measures federal sites for how they watch the public. It would be incoherent to
           quietly do the same thing here. So this is the entire account of what Daylight records
-          about your visit — stated as a commitment, then shown live from the actual data below.
+          about your visit, stated as a commitment and then shown live from the data below.
         </p>
       </div>
 
@@ -105,13 +114,26 @@ export default function PrivacyPage() {
         </div>
 
         <div className="flex flex-wrap items-center gap-x-6 gap-y-2 border-y border-edge py-3">
-          <Figure n={a.totalVisits.toLocaleString()} label="visits · all time" />
+          <Figure
+            n={a.totalVisits.toLocaleString()}
+            label={`page views since ${a.firstPageViewDay ?? PAGE_VIEW_CUTOVER}`}
+          />
           <Figure n={a.govVisits.toLocaleString()} label="referred by .gov" />
-          <Figure n={pulls.toLocaleString()} label="feed / API pulls" />
-          <span className="font-mono text-xs text-faint">
-            counting since {a.firstDay ?? "—"} · aggregate only
-          </span>
+          <Figure
+            n={pulls.toLocaleString()}
+            label={a.firstDay ? `feed and API pulls since ${a.firstDay}` : "feed and API pulls"}
+          />
+          <span className="font-mono text-xs text-faint">aggregate only</span>
         </div>
+
+        <p className="max-w-2xl text-xs leading-relaxed text-faint">
+          Page views start on {PAGE_VIEW_CUTOVER}. Before that, Daylight counted any page load that
+          came in as a browser navigation, and crawlers that drive a real browser send exactly that.
+          They opened thousands of change and domain pages a day and made up most of the old total.
+          Page views from before {PAGE_VIEW_CUTOVER} were deleted. Feed and API pulls are counted on
+          the server as before, and their earlier counts were kept. They include feed readers and
+          scripts as well as people.
+        </p>
 
         <div className="grid gap-4 sm:grid-cols-2">
           <TopPaths paths={a.topPaths} />
@@ -124,34 +146,35 @@ export default function PrivacyPage() {
       <section className="space-y-3">
         <Eyebrow>what we retain</Eyebrow>
         <p className="max-w-2xl text-sm text-muted">
-          This is the whole table. Every count above — page views, feed pulls, and API reads alike —
-          is a sum over rows shaped exactly like this: a date, which page, a coarse referrer class,
-          and a tally.
+          This is the whole table. Every count above (page views and feed and API pulls alike) is a
+          sum over rows shaped exactly like this: a date, which page, a coarse referrer class, the
+          .gov domain when there is one, and a tally. The counting request is never stored; it only adds 1 to one of these rows.
         </p>
         <Panel className="overflow-x-auto p-4">
           <pre className="font-mono text-xs leading-relaxed text-muted">
 {`analytics_hits
   day        2026-07-03      UTC date
-  path       /floodlight     which page — a route pattern, never a raw value
+  path       /domain/:name   which page: a route pattern, never a raw value
   ref_kind   gov             direct · gov · search · other
-  ref_host   epa.gov         the .gov apex — kept only for federal referrers
+  ref_host   epa.gov         the .gov apex, kept only for .gov referrers
   count      14              how many times`}
           </pre>
         </Panel>
         <p className="max-w-2xl text-sm text-muted">
-          There is no row anywhere else that records your visit, and no column here — or in any
-          other table — for an IP address, a user-agent, a cookie, or a session id. They are not
+          There is no row anywhere else that records your visit, and no column here (or in any
+          other table) for an IP address, a user-agent, a cookie, or a session id. They are not
           dropped from this page; they were never collected. The referrer host is stored only when
-          it is a public federal <span className="font-mono text-ink">.gov</span> domain, so a
-          reporter can see which agencies link here — never a private or personal referrer.
+          it is a public <span className="font-mono text-ink">.gov</span> domain, so a reporter can
+          see which agencies link here. Any other referring site is recorded only as search or
+          other, without its name.
         </p>
         {FUNDING_URL ? (
           <p className="max-w-2xl text-sm text-muted">
             Daylight runs on one small always-on server. If you want to help keep it lit,{" "}
             <a href={FUNDING_URL} target="_blank" rel="noopener noreferrer" className="link">
               you can leave a tip
-            </a>{" "}
-            — no tracking attached to that, either.
+            </a>
+            . The link carries no tracking and sends no referrer.
           </p>
         ) : null}
       </section>
@@ -182,8 +205,8 @@ function SelfScorecard() {
         </ul>
         <p className="mt-3 max-w-2xl text-xs leading-relaxed text-faint">
           Verify it yourself: open dev tools › Network on any Daylight page, or read the response&rsquo;s{" "}
-          <span className="font-mono">content-security-policy</span> header. These are structural
-          facts, not promises — the same checks Floodlight runs on federal pages, pointed at us.
+          <span className="font-mono">content-security-policy</span> header. These are the same
+          checks Floodlight runs on .gov pages, run against this site.
         </p>
       </Panel>
     </section>
@@ -251,18 +274,17 @@ function GovReferrers({ referrers }: { referrers: AnalyticsSummary["govReferrers
   const max = Math.max(1, ...referrers.map((r) => r.count));
   return (
     <div className="space-y-2">
-      <Eyebrow>federal .gov referrers</Eyebrow>
+      <Eyebrow>.gov referrers</Eyebrow>
       <p className="max-w-2xl text-xs leading-relaxed text-faint">
-        Which government <em>pages link here and send a click</em> — read from the referrer, never
-        from anyone&rsquo;s IP or network. This cannot and does not tell us where a visitor is, or
-        whether they browse from a government network; only which public <span className="font-mono">.gov</span>{" "}
-        pages point to Daylight. A <span className="font-mono">.gov</span> with a strict referrer
+        Which <span className="font-mono">.gov</span> pages people <em>followed a link from</em> to
+        get here, read from the referrer and never from anyone&rsquo;s IP or network. It can&rsquo;t
+        show where a visitor is, or whether they browse from a government network. A <span className="font-mono">.gov</span> with a strict referrer
         policy sends nothing, so this undercounts rather than over-claims.
       </p>
       {referrers.length === 0 ? (
         <EmptyState
-          title="No federal .gov page has linked to Daylight yet."
-          hint="When one does — say an agency's privacy page cites a Floodlight scorecard — the referring domain appears here, by public apex. It is the one host we keep, because it is already public and newsworthy."
+          title="No one has followed a link here from a .gov page yet."
+          hint="When someone does, that site's domain (like epa.gov) shows up in this list. It's the only referring site Daylight keeps."
         />
       ) : (
         <Panel>

@@ -1,5 +1,6 @@
 import { type NextRequest, NextResponse } from "next/server";
 import {
+  CONSUMPTION_PATHS,
   flag,
   isCountableFetchDest,
   isExcludedClientIp,
@@ -39,19 +40,18 @@ export async function middleware(request: NextRequest): Promise<NextResponse> {
 
   // First-party, aggregate-only analytics for /privacy. Best-effort + privacy-preserving. The
   // ingest module (dynamically imported so better-sqlite3 stays out of the middleware graph)
-  // stores no IP/UA/cookie — see ./lib/analytics-ingest + the analytics_hits schema. Any failure
+  // stores no IP/UA/cookie (see ./lib/analytics-ingest + the analytics_hits schema). Any failure
   // here is swallowed: analytics must never delay or break a response.
   //
-  // A "visit" = a full page load. Next strips its own RSC/prefetch headers before middleware
-  // (verified: `next-router-prefetch`/`rsc` arrive null), so the reliable signal is the browser-
-  // set Sec-Fetch metadata: a top-level navigation is `sec-fetch-dest: document`, whereas every
-  // Next fetch — client-side soft-nav AND link prefetch alike — is `sec-fetch-dest: empty`.
-  // A human page view is ALWAYS a `document` navigation; a missing dest is a non-browser client
-  // (script/crawler/AI agent, incl. one behind a proxy that rewrote the UA past the allowlist), so
-  // isCountableFetchDest only counts header-less clients for the /feed + /api consumption buckets
-  // — never as a page visit. That structural check is what keeps a disguised agent from inflating
-  // counts even when the UA list misses it. `Sec-Purpose` additionally excludes a browser
-  // prerender (which *is* document-dest). DNT is honored outright.
+  // Only the /feed and /api consumption buckets are counted here, from the request itself. HUMAN
+  // PAGE VIEWS ARE NOT: until 2026-12-02 they were, gated on `sec-fetch-dest: document`, and
+  // headless-browser crawlers sail through that check (they send a real document navigation).
+  // ~95% of the "visits" were crawlers walking /change/:id and /domain/:name. Page views now come
+  // only from the in-page beacon (components/view-beacon.tsx → app/hit/route.ts), which fires on
+  // a reader's first pointer/key/touch input. isCountableFetchDest still applies to feeds/API: a
+  // header-less client (RSS reader, API script) or a browser opening the feed counts; a Next
+  // prefetch (`empty`) doesn't. `Sec-Purpose` additionally excludes a browser prerender. DNT is
+  // honored outright.
   const dest = request.headers.get("sec-fetch-dest");
   const isPrefetch =
     (request.headers.get("sec-purpose") ?? "").includes("prefetch") ||
@@ -78,6 +78,7 @@ export async function middleware(request: NextRequest): Promise<NextResponse> {
     request.headers.get("dnt") !== "1" &&
     !isPrefetch &&
     bucket !== null &&
+    CONSUMPTION_PATHS.has(bucket) &&
     isCountableFetchDest(dest, bucket) &&
     !isExcludedClientIp(clientIp, process.env.DAYLIGHT_ANALYTICS_EXCLUDE_IPS) &&
     !isExcludedUserAgent(request.headers.get("user-agent"), process.env.DAYLIGHT_ANALYTICS_EXCLUDE_UA)

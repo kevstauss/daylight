@@ -1309,6 +1309,25 @@ export class DaylightDb {
     return row.d ?? null;
   }
 
+  /** Earliest day with a recorded page view (any bucket but /feed and /api), or null if none. Page
+   *  views and feed/API pulls started counting on different dates, so /privacy shows both. */
+  analyticsFirstPageViewDay(): string | null {
+    const row = this.sql
+      .prepare(`SELECT MIN(day) AS d FROM analytics_hits WHERE path NOT IN ('/feed', '/api')`)
+      .get() as { d: string | null };
+    return row.d ?? null;
+  }
+
+  /** Delete every page-view row (all buckets but /feed and /api) and return how many were removed.
+   *  Operator maintenance only (`pnpm analytics:reset --page-views`): used once, on 2026-12-02, to
+   *  drop page views counted from raw requests, which were mostly crawlers, when counting moved to
+   *  the in-page beacon. Feed and API pull counts are kept. */
+  pruneAnalyticsPageViews(): number {
+    return this.sql
+      .prepare(`DELETE FROM analytics_hits WHERE path NOT IN ('/feed', '/api')`)
+      .run().changes;
+  }
+
   /** Wipe every analytics row and return how many were removed. Operator maintenance only (the
    *  `pnpm analytics:reset` CLI): lets a low-traffic launch clear counts inflated by the
    *  operator's own testing. Touches only the aggregate table — no visitor data exists to lose. */

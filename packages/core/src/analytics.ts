@@ -37,8 +37,14 @@ const STATIC_ROUTES = new Set([
 ]);
 
 // Never recorded: the Fly health check hammers /status every 30s (it would swamp every real
-// count), and /review is the internal, noindex human-gate queue. Both return null ⇒ no row.
-const EXCLUDED_HEADS = new Set(["status", "review"]);
+// count), /review was the internal, noindex human-gate queue, and /hit is the page-view beacon
+// endpoint itself. All return null ⇒ no row.
+const EXCLUDED_HEADS = new Set(["status", "review", "hit"]);
+
+/** The two machine-consumption buckets (RSS/JSON feeds and the JSON API). These are counted from
+ *  the request itself in middleware; every other bucket is a human page view and is counted only
+ *  through the in-page beacon (see parseViewBeacon). */
+export const CONSUMPTION_PATHS: ReadonlySet<string> = new Set(["/feed", "/api"]);
 
 // Coarse search-engine buckets. Substring match so country TLDs (google.co.uk) and subdomains
 // (www.bing.com) all fold into "search" without storing the specific host.
@@ -249,6 +255,37 @@ export function isCountableFetchDest(dest: string | null | undefined, path: stri
     return path === "/feed" || path === "/api";
   }
   return false;
+}
+
+/** Upper bound on a beacon body. The real one is a pathname plus a referrer URL, well under this. */
+export const VIEW_BEACON_MAX_BYTES = 2048;
+
+/**
+ * Validate the body of a page-view beacon (POST /hit), sent by the page's own script only after the
+ * reader's first real input (a pointer, key or touch event). Crawlers, including headless browsers
+ * that send a perfect `sec-fetch-dest: document` navigation, load pages without ever producing one,
+ * which is why page views are counted here and not from the request in middleware.
+ *
+ * Returns the classified bucket, or null to record nothing: malformed or oversized JSON, a path
+ * that isn't a page (excluded heads, or the /feed and /api buckets, which middleware counts), or
+ * anything not shaped like `{ p: "/path", r: "referrer or empty" }`. Like classifyHit, nothing
+ * beyond the bounded (path pattern, referrer class, .gov apex) shape survives this function.
+ */
+export function parseViewBeacon(raw: string, selfHost?: string): HitClass | null {
+  if (!raw || raw.length > VIEW_BEACON_MAX_BYTES) return null;
+  let body: unknown;
+  try {
+    body = JSON.parse(raw);
+  } catch {
+    return null;
+  }
+  if (typeof body !== "object" || body === null) return null;
+  const { p, r } = body as { p?: unknown; r?: unknown };
+  if (typeof p !== "string" || !p.startsWith("/") || p.length > 1024) return null;
+  if (r !== undefined && typeof r !== "string") return null;
+  const hit = classifyHit(p, r ?? null, selfHost);
+  if (!hit || CONSUMPTION_PATHS.has(hit.path)) return null;
+  return hit;
 }
 
 /** Full classification for one request, or null when the path is excluded from analytics. */

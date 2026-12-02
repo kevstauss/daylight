@@ -4,6 +4,21 @@ What Daylight does, and what's been added or changed along the way. Everything h
 **observational and built on already-public data** — see [`/methods`](/methods) for every source, the
 bot's contact, and the observational-only scope.
 
+## Page views on /privacy now count only after reader input — 2026-12-02
+
+Most of the page views counted on [`/privacy`](/privacy) came from crawlers. Daylight counted any
+page load that came in as a browser navigation, and crawlers that drive a real browser send exactly
+that. In the eight days before this change, individual change pages (`/change/…`) had about 24,600
+of roughly 31,000 counted views. The home page had about 200.
+
+- A page view now counts only after the reader moves the pointer, taps, scrolls or presses a key.
+  The page then sends one small request with its path and the address the reader came from, and
+  the server keeps the same route, referrer class and tally it kept before. Most crawlers don't
+  produce that input. People who open a page and never touch it aren't counted either.
+- Page views recorded before 2026-12-02 were deleted. Feed and API pull counts were kept. The
+  server still counts those requests directly, as before.
+- [`/privacy`](/privacy) describes the counting request and shows the date each count starts from.
+
 ## Broadside is dropped — 2026-10-04
 
 Broadside, a planned watch on federal ad spending, was never switched on and has now been removed

@@ -4,7 +4,7 @@
 // @daylight/core (classifyHit) and the storage shape holds no IP/UA/cookie (see analytics_hits).
 
 import { getDb } from "@daylight/db";
-import { classifyHit } from "@daylight/core";
+import { classifyHit, type HitClass } from "@daylight/core";
 
 /**
  * Record one page view. `pathname`/`referer`/`selfHost` come straight off the request; classifyHit
@@ -14,6 +14,11 @@ import { classifyHit } from "@daylight/core";
 export function recordRequestHit(pathname: string, referer: string | null, selfHost: string): void {
   const hit = classifyHit(pathname, referer, selfHost);
   if (!hit) return; // excluded path (e.g. /status health check, /review) — nothing recorded
+  recordClassifiedHit(hit);
+}
+
+/** Record an already-classified hit (the /hit page-view beacon classifies via parseViewBeacon). */
+export function recordClassifiedHit(hit: HitClass): void {
   const day = new Date().toISOString().slice(0, 10); // UTC date bucket
   getDb().recordHit({ day, path: hit.path, refKind: hit.refKind, refHost: hit.refHost });
 }

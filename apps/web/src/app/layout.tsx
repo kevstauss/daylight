@@ -11,6 +11,8 @@ import { GlobalSearch } from "@/components/global-search";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { SupportBanner } from "@/components/support-banner";
 import { BackToTop } from "@/components/back-to-top";
+import { ViewBeacon } from "@/components/view-beacon";
+import { flag } from "@daylight/core";
 import { flags } from "@/lib/flags";
 import { CREDIT_LINE, FUNDING_URL, SITE_NAME, SITE_TAGLINE } from "@/lib/site";
 import { absolute, metadataBase, SITE_URL } from "@/lib/seo";
@@ -185,6 +187,7 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
           </footer>
         </div>
         <BackToTop />
+        {flag("FLAG_ANALYTICS") ? <ViewBeacon /> : null}
       </body>
     </html>
   );

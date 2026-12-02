@@ -341,6 +341,22 @@ describe("analytics (aggregate-only)", () => {
     );
     expect(kinds.direct).toBe(1);
   });
+
+  it("prunes page views but keeps feed/api pulls (the 2026-12-02 crawler cleanup)", () => {
+    db.recordHit({ day: "2026-11-30", path: "/change/:id", refKind: "direct", refHost: "" });
+    db.recordHit({ day: "2026-11-30", path: "/", refKind: "gov", refHost: "epa.gov" });
+    db.recordHit({ day: "2026-07-05", path: "/feed", refKind: "direct", refHost: "" });
+    db.recordHit({ day: "2026-11-30", path: "/api", refKind: "direct", refHost: "" });
+    expect(db.analyticsFirstPageViewDay()).toBe("2026-11-30");
+
+    expect(db.pruneAnalyticsPageViews()).toBe(2);
+    const byPath = Object.fromEntries(
+      db.analyticsPathTotals("0000-00-00").map((p) => [p.path, p.count]),
+    );
+    expect(byPath).toEqual({ "/feed": 1, "/api": 1 });
+    expect(db.analyticsFirstPageViewDay()).toBeNull();
+    expect(db.analyticsFirstDay()).toBe("2026-07-05");
+  });
 });
 
 describe("redtape review lifecycle", () => {
